@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import "./studio.css";
 import {
@@ -25,12 +25,26 @@ const Studio = dynamic(() => import("@/components/studio"), {
 });
 export default function Home() {
   const [studio, open] = useState(false);
+  useEffect(() => {
+    const sync = () => open(location.hash === "#projects");
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  function switchView(value: boolean) {
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search + (value ? "#projects" : ""),
+    );
+    open(value);
+  }
   return (
     <>
       <div hidden={studio}>
-        <Demo projects={() => open(true)} />
+        <Demo projects={() => switchView(true)} />
       </div>
-      {studio && <Studio demo={() => open(false)} />}
+      {studio && <Studio demo={() => switchView(false)} />}
     </>
   );
 }

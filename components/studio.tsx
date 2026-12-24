@@ -60,6 +60,9 @@ export default function Studio({ demo }: { demo: () => void }) {
       .catch((e) => fail(e.message));
   }, []);
   const p = list.find((row) => row.id === id);
+  useEffect(() => {
+    document.querySelector(".studio")?.scrollTo(0, 0);
+  }, [id, tab]);
   function select(id: string) {
     open(id);
     go("项目卡");
@@ -337,9 +340,15 @@ function ProjectCard({ p, save, go }: Space) {
                   : "材料已就绪"}
           </b>
           <p>
-            {p.report?.summary ||
+            {p.pending?.summary ||
+              p.report?.summary ||
               "导入拜访材料，核对模型引用的原话，采纳项目变化和跟进任务。"}
           </p>
+          {!p.pending &&
+            p.report &&
+            p.report.ids.length !== p.materials.length && (
+              <p className="warn">有新增材料尚未纳入该报告，请重新分析。</p>
+            )}
           <Button
             onClick={() => go(p.materials.length ? "全项目分析" : "拜访材料")}
           >

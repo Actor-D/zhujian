@@ -17,7 +17,21 @@ export function Sources({ p, refs }: { p: Project; refs: Citation[] }) {
         const pos = s?.text.indexOf(c.quote) ?? -1;
         if (!s || pos < 0) return <small key={i}>原文已失效，请重新核查</small>;
         return (
-          <details className="studio-cite" key={i}>
+          <details
+            className="studio-cite"
+            key={i}
+            onToggle={(e) => {
+              if (e.currentTarget.open) {
+                const passage = e.currentTarget.querySelector("p");
+                const hit = passage?.querySelector("mark");
+                if (passage && hit)
+                  passage.scrollTop =
+                    hit.getBoundingClientRect().top -
+                    passage.getBoundingClientRect().top -
+                    60;
+              }
+            }}
+          >
             <summary>
               {s.name}　{s.who} {s.when} · “{c.quote}”
             </summary>
