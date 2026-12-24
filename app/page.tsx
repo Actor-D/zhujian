@@ -1,0 +1,132 @@
+"use client";
+import {
+  Layers,
+  Calendar,
+  FileText,
+  CheckCircle2,
+  MessageSquare,
+  Plus,
+  ChevronDown,
+  Menu,
+  Sparkle,
+  X,
+} from "lucide-react";
+import { Workspace, useWorkspace, pages } from "@/components/workspace";
+import { Overview, Review, Card, Tasks, Draft } from "@/components/views";
+import { Assistant } from "@/components/assistant";
+import { Dialogs } from "@/components/dialogs";
+import { Button } from "@/components/ui/button";
+import { Art } from "@/components/art";
+export default function Home() {
+  const w = useWorkspace();
+  const View = [Overview, Review, Card, Tasks, Draft][w.page];
+  return (
+    <Workspace.Provider value={w}>
+      <div
+        className={
+          "desk " +
+          (w.mini ? "mini " : "") +
+          (w.panel ? "" : "closed ") +
+          w.drawer
+        }
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !w.modal) w.setDrawer("");
+        }}
+      >
+        {w.drawer && (
+          <button
+            className="scrim"
+            aria-label="关闭浮层"
+            onClick={() => w.setDrawer("")}
+          />
+        )}
+        <nav>
+          <div className="brand">
+            <Art box={[26, 26, 58, 28]} />
+            <span>潜航 AI</span>
+          </div>
+          <small>工作空间</small>
+          {[Layers, Calendar, FileText, CheckCircle2, MessageSquare].map(
+            (Icon, i) => (
+              <button
+                title={pages[i]}
+                className={w.page === i ? "active" : ""}
+                key={i}
+                onClick={() => w.go(i)}
+              >
+                <Icon />
+                <span>{pages[i]}</span>
+              </button>
+            ),
+          )}
+          <hr />
+          <small>当前项目</small>
+          <button title="砚湖水库" onClick={() => w.go(0)}>
+            <i />
+            <span>砚湖水库</span>
+          </button>
+          <Art className="contours" box={[1, 655, 235, 245]} />
+          <button
+            title="体验说明与重置"
+            className="profile"
+            onClick={() => w.popup("体验说明")}
+          >
+            <Art box={[20, 923, 41, 41]} />
+            <span>
+              林可　<small>销售</small>
+            </span>
+            <ChevronDown size={16} />
+          </button>
+        </nav>
+        <main ref={w.main}>
+          <header className="bar">
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="切换导航"
+              onClick={() =>
+                window.innerWidth <= 740
+                  ? w.setDrawer("menu")
+                  : w.collapse(!w.mini)
+              }
+            >
+              <Menu />
+            </Button>
+            <button onClick={() => w.go(0)}>我的项目</button>
+            <span className="breadcrumb"> /　CT-26114</span>
+            <Button
+              className="ml-auto"
+              variant="outline"
+              onClick={w.add}
+              disabled={!!w.busy}
+            >
+              <Plus />
+              新增材料
+            </Button>
+            <Button
+              className="reopen"
+              variant="ghost"
+              size="icon"
+              aria-label="项目助手"
+              onClick={w.openPanel}
+            >
+              <Sparkle />
+            </Button>
+          </header>
+          <article key={w.page}>
+            <View />
+          </article>
+        </main>
+        <aside>
+          <Assistant />
+        </aside>
+        <Dialogs />
+        {w.notice && (
+          <div role="status" className="toast">
+            {w.notice}
+          </div>
+        )}
+      </div>
+    </Workspace.Provider>
+  );
+}
