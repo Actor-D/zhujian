@@ -1,5 +1,5 @@
 import { assistant } from "@/lib/assistant";
-export const maxDuration = 40;
+export const maxDuration = 90;
 export function POST(req: Request) {
   return assistant(req, {
     DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY,

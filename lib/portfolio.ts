@@ -56,6 +56,38 @@ export type Project = Snapshot & {
   pending?: Report;
   updated: string;
 };
+export async function requestProject<T>(
+  p: Project,
+  job: import("./visit-ai.ts").Job,
+  signal?: AbortSignal,
+): Promise<T> {
+  const payload = {
+    ...job,
+    card: p.card,
+    materials: p.materials.map(({ id, name, who, when, text }) => ({
+      id,
+      name,
+      who,
+      when,
+      text,
+    })),
+    tasks: p.tasks.map(({ title, owner, due, done }) => ({
+      title,
+      owner,
+      due,
+      done,
+    })),
+  };
+  const res = await fetch("/api/assistant", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || "请求失败，请重试");
+  return data;
+}
 export function createProject(name: string, sample = false): Project {
   const card = Object.fromEntries(keys.map((k) => [k, ""])) as Card;
   card.name = name.trim();

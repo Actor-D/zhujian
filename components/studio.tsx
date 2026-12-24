@@ -12,6 +12,8 @@ import {
 import { Button } from "./ui/button";
 import { Art } from "./art";
 import { Materials } from "./materials";
+import { Analysis, Tasks, Sources } from "./analysis";
+import { requestProject, type Report } from "@/lib/portfolio";
 import {
   createProject,
   checkpoint,
@@ -79,7 +81,22 @@ export default function Studio({ demo }: { demo: () => void }) {
       select(next.id);
     }
   }
-  const tabs = ["项目卡", "拜访材料", "版本记录"];
+  const [analyzing, run] = useState(false);
+  async function analyze(row: Project) {
+    if (analyzing) return;
+    go("全项目分析");
+    run(true);
+    fail("");
+    try {
+      const pending = await requestProject<Report>(row, { mode: "overview" });
+      await save({ ...row, pending });
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      run(false);
+    }
+  }
+  const tabs = ["项目卡", "拜访材料", "全项目分析", "跟进任务", "版本记录"];
   return (
     <div className="studio">
       <div className="studio-head">
@@ -87,7 +104,10 @@ export default function Studio({ demo }: { demo: () => void }) {
           <Art box={[26, 26, 58, 28]} />
           潜航 AI
         </div>
-        <button onClick={() => (p ? select("") : demo())}>
+        <button
+          disabled={analyzing || saving}
+          onClick={() => (p ? select("") : demo())}
+        >
           <ChevronLeft size={17} />
           {p ? "我的项目" : "返回砚湖演示"}
         </button>
@@ -169,13 +189,31 @@ export default function Studio({ demo }: { demo: () => void }) {
             </div>
             <div className="studio-tabs">
               {tabs.map((t) => (
-                <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>
+                <button
+                  disabled={saving || analyzing}
+                  key={t}
+                  aria-pressed={tab === t}
+                  onClick={() => go(t)}
+                >
                   {t}
                 </button>
               ))}
             </div>
             <section key={p.id} className="studio-sheet">
-              {tab === "拜访材料" && <Materials p={p} save={save} />}
+              {tab === "拜访材料" && (
+                <Materials p={p} save={save} analyze={analyze} />
+              )}
+              {tab === "全项目分析" && (
+                <Analysis
+                  key={p.pending?.time ?? p.report?.time ?? "blank"}
+                  p={p}
+                  go={go}
+                  save={save}
+                  analyze={analyze}
+                  busy={analyzing || saving}
+                />
+              )}
+              {tab === "跟进任务" && <Tasks p={p} go={go} save={save} />}
               {tab === "项目卡" && <ProjectCard p={p} save={save} go={go} />}
               {tab === "版本记录" && (
                 <>
@@ -192,6 +230,12 @@ export default function Studio({ demo }: { demo: () => void }) {
                         {date(h.time)} · {h.reason}前 · {h.state.card.name}
                       </summary>
                       <CardValues card={h.state.card} />
+                      {h.state.report && (
+                        <>
+                          <h3>当时的分析</h3>
+                          <p>{h.state.report.summary}</p>
+                        </>
+                      )}
                       {h.state.tasks.map((t, j) => (
                         <p key={j}>
                           {t.done ? "已完成" : "待办"} · {t.title}
@@ -241,7 +285,7 @@ function CardValues({ card }: { card: Card }) {
     </dl>
   );
 }
-function ProjectCard({ p, save }: Space) {
+function ProjectCard({ p, save, go }: Space) {
   const [editing, edit] = useState(false),
     [card, set] = useState(p.card);
   if (!editing)
@@ -260,7 +304,35 @@ function ProjectCard({ p, save }: Space) {
             编辑项目卡
           </Button>
         </div>
+        <div className="studio-result">
+          <b>
+            {p.pending
+              ? "有分析建议等待核对"
+              : !p.materials.length
+                ? "从一次拜访开始"
+                : p.report
+                  ? "已保存分析报告"
+                  : "材料已就绪"}
+          </b>
+          <p>
+            {p.report?.summary ||
+              "导入拜访材料，核对模型引用的原话，采纳项目变化和跟进任务。"}
+          </p>
+          <Button
+            onClick={() => go(p.materials.length ? "全项目分析" : "拜访材料")}
+          >
+            {p.materials.length ? "查看全项目分析" : "导入拜访材料"}
+          </Button>
+        </div>
         <CardValues card={p.card} />
+        {keys
+          .filter((k) => p.links[k])
+          .map((k) => (
+            <div key={k}>
+              <b>{labels[k]}的依据</b>
+              <Sources p={p} refs={p.links[k]!} />
+            </div>
+          ))}
       </>
     );
   return (

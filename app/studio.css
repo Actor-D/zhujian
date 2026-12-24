@@ -25,6 +25,35 @@
 .studio-edit label {
   margin-top: 9px;
 }
+.studio-result {
+  padding: 20px;
+  background: #ecf7f4;
+  border-radius: 7px;
+  color: #075d54;
+  margin: 12px 0 24px;
+}
+.studio-sheet h3 {
+  margin: 22px 0 12px;
+}
+.studio-point {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  white-space: pre-wrap;
+}
+.studio-point input {
+  margin-right: 10px;
+  width: 16px;
+  height: 16px;
+}
+.studio details.studio-cite {
+  padding: 7px 0;
+  border: none;
+  font-size: 14px;
+}
+.studio-cite p {
+  max-height: 240px;
+  overflow: auto;
+}
 .studio {
   height: 100dvh;
   overflow: auto;

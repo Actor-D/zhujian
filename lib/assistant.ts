@@ -8,6 +8,7 @@ import {
 } from "./project.ts";
 import { z } from "zod";
 import { MAX_BODY_BYTES } from "./context.ts";
+import { visitAI } from "./visit-ai.ts";
 type Settings = {
   DEEPSEEK_API_KEY?: string;
   DEEPSEEK_MODEL?: string;
@@ -261,9 +262,13 @@ export async function assistant(
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return error("仅接受本站请求", 403);
-  if (Number(req.headers.get("content-length")) > MAX_BODY_BYTES)
-    return error("输入过长", 413);
-  const parsed = request.safeParse(await req.json().catch(() => null));
+  const size = Number(req.headers.get("content-length"));
+  if (size > 400000) return error("项目内容过长，请拆分材料", 413);
+  const body = await req.json().catch(() => null);
+  if (body?.mode === "overview")
+    return visitAI(body, settings, () => allow(settings), reserve);
+  if (size > MAX_BODY_BYTES) return error("输入过长", 413);
+  const parsed = request.safeParse(body);
   if (!parsed.success) return error("请检查输入，单次最多 4000 字", 400);
   const { mode, who, target, context } = parsed.data;
   // 先做不需要模型的校验，避免无效输入消耗额度
