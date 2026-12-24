@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import "./studio.css";
 import "./tutorial.css";
+import { useWalk, type Walk } from "@/components/walk";
 import { useTutorial } from "@/components/tutorial";
 import {
   Layers,
@@ -26,6 +27,7 @@ const Studio = dynamic(() => import("@/components/studio"), {
   loading: () => <p className="p-8">正在打开项目…</p>,
 });
 export default function Home() {
+  const walk = useWalk();
   const [studio, open] = useState(false);
   useEffect(() => {
     const sync = () => open(location.hash === "#projects");
@@ -44,19 +46,28 @@ export default function Home() {
   return (
     <>
       <div hidden={studio}>
-        <Demo projects={() => switchView(true)} />
+        <Demo walk={walk} projects={() => switchView(true)} />
       </div>
-      {studio && <Studio demo={() => switchView(false)} />}
+      {studio && <Studio walk={walk} demo={() => switchView(false)} />}
     </>
   );
 }
-function Demo({ projects }: { projects: () => void }) {
+function Demo({ projects, walk }: { projects: () => void; walk: Walk }) {
   const w = useWorkspace();
-  const tutorial = useTutorial(false, "砚湖演示", (label) => {
-    if (label === "砚湖演示") w.jump("photos");
-    else projects();
-    return true;
-  });
+  const tutorial = useTutorial(
+    false,
+    "砚湖演示",
+    (label) => {
+      if (label === "砚湖演示") w.jump("photos");
+      else projects();
+      return true;
+    },
+    (path) => {
+      walk.start(path);
+      projects();
+      return true;
+    },
+  );
   const View = [Overview, Review, Card, Tasks, Draft][w.page];
   return (
     <Workspace.Provider value={w}>
@@ -177,7 +188,18 @@ function Demo({ projects }: { projects: () => void }) {
             </div>
           )}
           <article key={w.page}>
-            {w.page === 0 && tutorial.welcome}
+            {w.page === 0 &&
+              (walk.state ? (
+                <div className="tutorial-intro">
+                  <b>实操进度 · 第 {walk.state.step + 1} 步</b>
+                  <div>
+                    <button onClick={projects}>回到项目继续</button>
+                    <button onClick={() => walk.update(null)}>退出实操</button>
+                  </div>
+                </div>
+              ) : (
+                tutorial.welcome
+              ))}
             <View />
           </article>
         </main>

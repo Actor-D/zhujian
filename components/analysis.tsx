@@ -53,7 +53,12 @@ export function Analysis({
   go,
   analyze,
   busy,
-}: Space & { analyze: (p: Project) => void; busy: boolean }) {
+  afterApply,
+}: Space & {
+  afterApply: string;
+  analyze: (p: Project) => void;
+  busy: boolean;
+}) {
   const r = p.pending ?? p.report;
   const preview = practiceReport(p);
   const [fields, select] = useState<FieldKey[]>([]),
@@ -186,7 +191,7 @@ export function Analysis({
                 disabled={busy}
                 onClick={() =>
                   save(applyReport(p, fields, tasks))
-                    .then(() => go("项目卡"))
+                    .then(() => go(afterApply))
                     .catch(() => {})
                 }
               >

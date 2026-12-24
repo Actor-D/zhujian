@@ -25,6 +25,7 @@ import {
 } from "@/lib/portfolio";
 import { readProjects, writeProject } from "@/lib/project-store";
 import { guidance } from "@/lib/coaching";
+import { Coach, steps, type Walk } from "./walk";
 import { useTutorial } from "./tutorial";
 
 export type Space = {
@@ -39,7 +40,13 @@ const date = (s: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-export default function Studio({ demo }: { demo: () => void }) {
+export default function Studio({
+  demo,
+  walk,
+}: {
+  demo: () => void;
+  walk: Walk;
+}) {
   function canLeave() {
     return (
       !document.querySelector('.studio [data-dirty="yes"]') ||
@@ -62,21 +69,66 @@ export default function Studio({ demo }: { demo: () => void }) {
       .catch((e) => fail(e.message));
   }, []);
   const p = list.find((row) => row.id === id);
-  const tutorial = useTutorial(true, p ? tab : "我的项目", (label) => {
-    if (analyzing || saving || !canLeave()) return false;
-    if (label === "砚湖演示") demo();
-    else if (label === "我的项目") {
+  const [finished, finish] = useState(false);
+  const progress = walk.state;
+  const linked = list.find((row) => row.id === progress?.project);
+  const active =
+    !!progress &&
+    !progress.paused &&
+    (progress.step === 0
+      ? !p
+      : progress.project === id && steps[progress.step][0] === tab);
+  const index = active ? progress.step : -1;
+  function move(step: number) {
+    if (!progress) return;
+    const same = progress.project === id && steps[step][0] === tab;
+    if (!same && !canLeave()) return;
+    if (index === 3 && step === 4 && !p?.pending) step = 5;
+    if (index === 5 && step === 4 && !p?.pending) step = 3;
+    if (step > 0 && !linked) return;
+    select(step ? progress.project : "");
+    if (step) go(steps[step][0]);
+    walk.update({ ...progress, step, paused: false });
+  }
+  function advance(step: number, project: string) {
+    if (!progress) return;
+    if (step >= steps.length) {
+      walk.update(null);
+      finish(true);
+      return;
+    }
+    walk.update({ ...progress, project, step });
+    go(steps[step][0]);
+  }
+
+  const tutorial = useTutorial(
+    true,
+    p ? tab : "我的项目",
+    (label) => {
+      if (analyzing || saving || !canLeave()) return false;
+      if (label === "砚湖演示") demo();
+      else if (label === "我的项目") {
+        select("");
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLInputElement>(".studio-new input")
+            ?.focus(),
+        );
+      } else go(label);
+      return true;
+    },
+    (path) => {
+      if (analyzing || saving || !canLeave()) return false;
       select("");
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLInputElement>(".studio-new input")?.focus(),
-      );
-    } else go(label);
-    return true;
-  });
+      walk.start(path);
+      return true;
+    },
+  );
   useEffect(() => {
     document.querySelector(".studio")?.scrollTo(0, 0);
-  }, [id, tab]);
+  }, [id, tab, index]);
   function select(id: string) {
+    finish(false);
     open(id);
     go("项目卡");
     fail("");
@@ -87,6 +139,24 @@ export default function Studio({ demo }: { demo: () => void }) {
     try {
       const saved = await writeProject(row);
       set((prev) => [saved, ...prev.filter((r) => r.id !== row.id)]);
+      if (active && p && p.id === row.id) {
+        if (row.pending && row.pending !== p.pending) advance(4, row.id);
+        else if (index === 1 && row.card !== p.card) advance(2, row.id);
+        else if (index === 2 && row.materials !== p.materials)
+          advance(3, row.id);
+        else if (index === 4 && row.report && row.report === p.pending)
+          advance(5, row.id);
+        else if (index === 5 && row.tasks.length > p.tasks.length)
+          advance(6, row.id);
+        else if (
+          index === 6 &&
+          row.drafts !== p.drafts &&
+          Object.entries(row.drafts).some(
+            ([k, v]) => v.trim() && v !== p.drafts[k],
+          )
+        )
+          advance(7, row.id);
+      }
       return saved;
     } catch (e) {
       fail((e as Error).message);
@@ -102,6 +172,7 @@ export default function Studio({ demo }: { demo: () => void }) {
     if (next) {
       type("");
       select(next.id);
+      if (index === 0 && !sample) advance(1, next.id);
     }
   }
   const [analyzing, run] = useState(false);
@@ -128,7 +199,7 @@ export default function Studio({ demo }: { demo: () => void }) {
     "版本记录",
   ];
   return (
-    <div className="studio">
+    <div className="studio" data-guiding={active || undefined}>
       <div className="studio-head">
         <div className="brand">
           <Art box={[26, 26, 58, 28]} />
@@ -151,7 +222,18 @@ export default function Studio({ demo }: { demo: () => void }) {
       </div>
       <div className="studio-body">
         {tutorial.modal}
-        {!p && tutorial.welcome}
+        {!p && !progress && tutorial.welcome}
+        {ready && (
+          <Coach
+            walk={walk}
+            active={active}
+            move={move}
+            busy={analyzing || saving}
+            project={linked}
+            finished={finished}
+            close={() => finish(false)}
+          />
+        )}
         {error && (
           <p role="alert" className="warn">
             {error}
@@ -230,7 +312,11 @@ export default function Studio({ demo }: { demo: () => void }) {
                   key={t}
                   aria-pressed={tab === t}
                   onClick={() => {
-                    if (tab !== t && canLeave()) go(t);
+                    if (tab === t) return;
+                    const next = steps.findIndex(([label]) => label === t);
+                    if (active && next > 0)
+                      move(next === 3 && p.pending ? 4 : next);
+                    else if (canLeave()) go(t);
                   }}
                 >
                   {t}
@@ -239,21 +325,45 @@ export default function Studio({ demo }: { demo: () => void }) {
             </div>
             <section key={p.id} className="studio-sheet">
               {tab === "拜访材料" && (
-                <Materials p={p} save={save} analyze={analyze} />
+                <Materials
+                  practice={index === 2 && progress?.path === "practice"}
+                  p={p}
+                  save={save}
+                  analyze={analyze}
+                />
               )}
               {tab === "全项目分析" && (
                 <Analysis
+                  afterApply={index === 4 ? "跟进任务" : "项目卡"}
                   key={p.pending?.time ?? p.report?.time ?? "blank"}
                   p={p}
-                  go={go}
+                  go={(t) => (active && t === "拜访材料" ? move(2) : go(t))}
                   save={save}
                   analyze={analyze}
                   busy={analyzing || saving}
                 />
               )}
               {tab === "跟进任务" && <Tasks p={p} go={go} save={save} />}
-              {tab === "跟进文案" && <Compose p={p} go={go} save={save} />}
-              {tab === "项目卡" && <ProjectCard p={p} save={save} go={go} />}
+              {tab === "跟进文案" && (
+                <Compose
+                  p={p}
+                  go={(t) =>
+                    index === 6 && t === "拜访材料" ? move(2) : go(t)
+                  }
+                  save={save}
+                />
+              )}
+              {tab === "项目卡" && (
+                <ProjectCard
+                  p={p}
+                  save={save}
+                  go={(t) =>
+                    active
+                      ? move(t === "拜访材料" ? 2 : p.pending ? 4 : 3)
+                      : go(t)
+                  }
+                />
+              )}
               {tab === "版本记录" && (
                 <>
                   <h2>项目卡与任务快照</h2>

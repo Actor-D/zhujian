@@ -3,6 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { BookOpen, ChevronRight, Lightbulb, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { Path } from "./walk";
 import { Button } from "./ui/button";
 
 import { chapters, searchGuide } from "@/lib/guide";
@@ -39,6 +40,7 @@ export function useTutorial(
   isStudio: boolean,
   section: string,
   action: (label: string) => boolean,
+  launch: (path: Path) => boolean,
 ) {
   const [query, search] = useState("");
   const [welcome, show] = useState(false);
@@ -100,6 +102,18 @@ export function useTutorial(
     if (section === "我的项目" || section === destination) return "";
     return "前往" + destination;
   }
+  function begin(path: Path) {
+    if (!launch(path)) return;
+    jumping.current = true;
+    dismiss();
+    set(null);
+  }
+  const choices = (
+    <>
+      <button onClick={() => begin("practice")}>跟着示例练习</button>
+      <button onClick={() => begin("own")}>用自己的材料</button>
+    </>
+  );
   const jump = actionLabel();
   return {
     open,
@@ -129,10 +143,8 @@ export function useTutorial(
           </small>
         </div>
         <div>
-          <button onClick={open}>
-            查看新手教程
-            <ChevronRight size={16} />
-          </button>
+          {choices}
+          <button onClick={open}>查看新手教程</button>
           <button title="跳过后可从顶部书本图标重看" onClick={dismiss}>
             跳过
           </button>
@@ -217,6 +229,10 @@ export function useTutorial(
                 <div key={index}>
                   <h3 aria-live="polite">{current.title}</h3>
                   <Dialog.Description>{current.lead}</Dialog.Description>
+                  <div className="tour-start">
+                    {choices}
+                    <small>七步实操 · 可暂停重看</small>
+                  </div>
                   <ol className="guide-steps">
                     {current.steps.map(([label, copy]) => (
                       <li key={label}>
