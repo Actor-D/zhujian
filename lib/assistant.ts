@@ -7,6 +7,7 @@ import {
   splitProjects,
 } from "./project.ts";
 import { z } from "zod";
+import { MAX_BODY_BYTES } from "./context.ts";
 type Settings = {
   DEEPSEEK_API_KEY?: string;
   DEEPSEEK_MODEL?: string;
@@ -96,7 +97,7 @@ const FACTS: { test: RegExp; fix: Point }[] = [
   {
     test: /(?:业主|邱主任|水库|运行中心)[^。；\n]{0,10}(?<![没未不])(?:同意|认可|接受|确认)[^。；\n]{0,10}(?:16|十六)\s*万/,
     fix: {
-      kind: "原话",
+      kind: "推断",
       text: "材料未显示业主同意 16 万。邱主任在录音 01:43 说“我都没听过十六万”，16 万只是贺工的口头估算。",
       refs: ["budget", "amount"],
     },
@@ -104,7 +105,7 @@ const FACTS: { test: RegExp; fix: Point }[] = [
   {
     test: /(?<![不没未无])(?:能|可以|保证|确保)[^。；\n]{0,6}清(?:理)?干净/,
     fix: {
-      kind: "原话",
+      kind: "推断",
       text: "材料未确认能清理干净。邱主任在录音 04:25 要求“别让人家先写保证清干净”。",
       refs: ["frame", "clear"],
     },
@@ -112,7 +113,7 @@ const FACTS: { test: RegExp; fix: Point }[] = [
   {
     test: /水深[^。；\n]{0,4}(?:是|为|有|约)?\s*\d+(?:\.\d+)?\s*米/,
     fix: {
-      kind: "原话",
+      kind: "推断",
       text: "材料未核实水深。录音 01:16 现场对 16 米表示怀疑，需另行确认。",
       refs: ["depth"],
     },
@@ -121,7 +122,11 @@ const FACTS: { test: RegExp; fix: Point }[] = [
 const NEGATED =
   /(?:没有?|未|不|并非|无)[^。；\n]{0,8}(?:同意|认可|接受|确认|能|可以|保证|核实|显示)/;
 export const factFor = (text: string) =>
-  NEGATED.test(text) ? undefined : FACTS.find((f) => f.test.test(text));
+  FACTS.find((f) =>
+    text
+      .split(/[。；！？\n，,]/)
+      .some((c) => !NEGATED.test(c) && f.test.test(c)),
+  );
 const bigrams = (s: string) => {
   const t = s.replace(/[^\p{Script=Han}\w]/gu, "");
   return new Set(
@@ -130,15 +135,36 @@ const bigrams = (s: string) => {
     ),
   );
 };
-function supports(point: string, refs: string[], texts: Map<string, string>) {
+function supports(
+  point: string,
+  refs: string[],
+  texts: Map<string, string>,
+  speakers: Map<string, string>,
+) {
   const p = bigrams(point);
   return refs.some((id) => {
+    const source = texts.get(id) ?? "";
+    const who = speakers.get(id);
+    if (who === "贺旭" && /邱主任|业主/.test(point)) return false;
+    if (who === "邱主任" && /贺工|贺旭|代理/.test(point)) return false;
+    const negative =
+      /不能|不得|不可|禁止|不允许|不外发|暂缓|不做|未同意|不同意|没有同意|未确认/;
+    if (
+      negative.test(source) &&
+      !negative.test(point) &&
+      /同意|允许|承诺|已确认|可以|外发|往外发|提供整套/.test(point)
+    )
+      return false;
     let n = 0;
-    for (const b of bigrams(texts.get(id) ?? "")) if (p.has(b)) n++;
+    for (const b of bigrams(source)) if (p.has(b)) n++;
     return n >= 2;
   });
 }
-export function checkPoints(raw: Point[], texts: Map<string, string>) {
+export function checkPoints(
+  raw: Point[],
+  texts: Map<string, string>,
+  speakers = new Map<string, string>(),
+) {
   const out: Point[] = [];
   for (const p of raw) {
     const fact = factFor(p.text);
@@ -147,10 +173,26 @@ export function checkPoints(raw: Point[], texts: Map<string, string>) {
       continue;
     }
     const refs = p.refs.filter((id) => texts.has(id));
-    if (p.kind === "未知") out.push({ ...p, refs: [] });
-    else if (!refs.length || !supports(p.text, refs, texts))
+    const exact = refs.filter((id) => {
+      const source = texts.get(id)!;
+      const start = source.indexOf(p.text);
+      return (
+        start >= 0 &&
+        !/(?:不|没|未|别|禁止|不能|不可|不要|不允许)$/.test(
+          source.slice(0, start),
+        )
+      );
+    });
+    if (p.kind === "未知")
+      out.push({ ...p, text: "现有材料未给出明确结论。", refs: [] });
+    else if (p.kind === "原话" && exact.length) out.push({ ...p, refs: exact });
+    else if (
+      p.kind === "原话" ||
+      !refs.length ||
+      !supports(p.text, refs, texts, speakers)
+    )
       // 引用不存在或与结论关联不足，回退为待核
-      out.push({ ...p, kind: "待核", refs });
+      out.push({ text: "暂不采信。", kind: "待核", refs });
     else out.push({ ...p, refs });
   }
   return out;
@@ -169,7 +211,6 @@ export function reviewChange(
     raw: string;
     who: string;
     seen: Set<string>;
-    known: string;
   },
 ): string | null {
   if (!ctx.text.includes(c.quote) || !ctx.raw.includes(c.quote))
@@ -189,11 +230,11 @@ export function reviewChange(
     return "建议与原话的否定语气不一致";
   if (!NEG.test(c.quote) && /暂缓|取消|不做/.test(c.value))
     return "原话没有暂缓或取消的意思";
+  const numbers = new Set(ctx.text.match(DIGIT) ?? []);
   for (const d of c.value.match(DIGIT) ?? [])
-    if (!ctx.raw.includes(d) && !ctx.known.includes(d))
-      return "建议含原话中没有的数字：" + d;
+    if (!numbers.has(d)) return "建议含原话中没有的数字：" + d;
   for (const d of c.value.match(DATE) ?? [])
-    if (!ctx.raw.includes(d)) return "建议含原话中没有的期限：" + d;
+    if (!ctx.text.includes(d)) return "建议含原话中没有的期限：" + d;
   if (c.field === "沟通草稿") {
     if (!["贺旭", "邱主任"].includes(ctx.who))
       return "只为贺旭或邱主任起草回复";
@@ -220,7 +261,7 @@ export async function assistant(
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return error("仅接受本站请求", 403);
-  if (Number(req.headers.get("content-length")) > 48000)
+  if (Number(req.headers.get("content-length")) > MAX_BODY_BYTES)
     return error("输入过长", 413);
   const parsed = request.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return error("请检查输入，单次最多 4000 字", 400);
@@ -263,7 +304,7 @@ export async function assistant(
   ];
   const texts = new Map(record.map((s) => [s.id, s.text]));
   const task = {
-    ask: "仅回答砚湖项目问题。answer 一两句话总结；points 逐条给结论，kind 取原话（有直接原文，refs 必填）、推断（根据材料推断，refs 填依据）、未知（材料未说明，refs 为空）。新增材料的 status 表示是否已采纳，仅保存材料时不能说项目记录已经变更。",
+    ask: "仅回答砚湖项目问题。answer 简短总结。必须给出 points，第一条用推断直接回答问题并引用依据，接着列出原话。kind 取原话（text 必须是单条材料中逐字连续原文，不加人名、引号或解释，refs 必填）、推断（根据材料推断，refs 填依据）、未知（材料未说明，refs 为空）。新增材料的 status 表示是否已采纳，仅保存材料时不能说项目记录已经变更。",
     analyze:
       "分析新增消息。代理意向与实际要办的事分别提取。当对方明确要求给费用时，必须单列跟进任务，指明是核算检查费还是清理费。quote必须逐字摘录新增消息的连续原文。仅提出确有变化的字段，每项至多一次。不要写原话没有的数字和期限。可选字段：" +
       fields.join("、") +
@@ -324,7 +365,6 @@ export async function assistant(
           raw: parsed.data.text,
           who,
           seen,
-          known: context,
         });
         if (reason) filtered.push({ field: c.field, value: c.value, reason });
         else {
@@ -332,16 +372,35 @@ export async function assistant(
           changes.push(c);
         }
       }
-    const points = mode === "ask" ? checkPoints(obj.points, texts) : [];
-    const fact = factFor(obj.answer);
+    // 问答只展示校验后的要点。模型自由生成的总结不能绕过引用检查。
+    const points =
+      mode === "ask"
+        ? checkPoints(
+            obj.points.length
+              ? obj.points
+              : [{ text: obj.answer, kind: "推断", refs: obj.refs }],
+            texts,
+            new Map(record.map((s) => [s.id, s.who])),
+          )
+        : [];
+    const fact = mode === "ask" ? factFor(obj.answer) : undefined;
+    if (fact && !points.some((p) => p.text === fact.fix.text))
+      points.unshift(fact.fix);
+    const summary = fact
+      ? "（已按材料更正）" + fact.fix.text
+      : points.some((p) => p.kind === "原话" || p.kind === "推断")
+        ? "请对照下方结论与引用。"
+        : "目前没有足够依据，请先核对原始材料。";
     return Response.json({
       answer:
         (mode === "analyze" && excluded
           ? "已排除其他项目或归属不明的片段。"
-          : "") + (fact ? "（已按材料更正）" + fact.fix.text : obj.answer),
+          : "") + (mode === "ask" ? summary : obj.answer),
       refs: [
         ...new Set([
-          ...obj.refs.filter((id) => texts.has(id)),
+          ...(mode === "ask"
+            ? points.flatMap((p) => p.refs)
+            : obj.refs.filter((id) => texts.has(id))),
           ...(fact ? fact.fix.refs : []),
         ]),
       ],

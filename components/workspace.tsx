@@ -9,16 +9,19 @@ import {
   original,
   format,
   splitProjects,
+  risks,
   type Group,
   type Source,
   type Change,
 } from "@/lib/project";
 import { z } from "zod";
+import { prepareRequest } from "@/lib/context";
 export const pages = ["项目总览", "拜访复盘", "项目卡", "跟进中心", "沟通助手"];
 export type Popup =
   | ""
   | "新增材料"
   | "体验说明"
+  | "使用教程"
   | "重置体验"
   | "微信预览"
   | "其他项目"
@@ -27,6 +30,7 @@ export type Popup =
   | "草稿冲突"
   | "查看原文";
 type Pending = {
+  assignment: Record<number, Group>;
   source: Source;
   answer: string;
   changes: Change[];
@@ -305,26 +309,16 @@ export function useWorkspace() {
   }
   async function ai(mode: string, text: string, keep?: string) {
     let r: Response;
+    const { body, notice } = prepareRequest(
+      { mode, text, who, target, keep },
+      data.values,
+      data.added,
+    );
     try {
       r = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode,
-          text,
-          who,
-          target,
-          keep,
-          context: JSON.stringify(data.values).slice(0, 2400),
-          // 已保存的新增材料可被问答引用（E03），只传已确认属于本项目的片段
-          added: data.added.slice(-20).map((s) => ({
-            id: s.id,
-            at: s.at.slice(0, 30),
-            who: s.who.slice(0, 10),
-            text: (s.scoped ?? s.text).slice(0, 800),
-            status: (s.status ?? "已保存").slice(0, 120),
-          })),
-        }),
+        body,
       });
     } catch {
       throw Error("网络连接失败，输入已保留。请检查网络后重试。");
@@ -335,6 +329,7 @@ export function useWorkspace() {
         result?.error ||
           "服务返回异常（" + r.status + "），输入已保留，可稍后重试。",
       );
+    if (notice) result.answer += "\n" + notice;
     return result as {
       answer: string;
       refs: string[];
@@ -430,7 +425,9 @@ export function useWorkspace() {
             filtered: [],
           }
         : await ai("analyze", text, keep);
+      const changes = result.changes.filter((c) => keep.includes(c.quote));
       preview({
+        assignment: assign,
         source: {
           id: "added-" + Date.now(),
           tab: 4,
@@ -442,11 +439,11 @@ export function useWorkspace() {
         demo,
         base: data.drafts,
         answer: result.answer,
-        changes: result.changes,
+        changes,
         filtered: result.filtered ?? [],
       });
       check(
-        result.changes.flatMap((c, i) =>
+        changes.flatMap((c, i) =>
           ["代理意向", "跟进任务"].includes(c.field) ? [i] : [],
         ),
       );
@@ -476,6 +473,18 @@ export function useWorkspace() {
     }
     const idx = draftIndex(pending);
     const draftChange = selected.find((c) => c.field === "沟通草稿");
+    if (draftChange && mode !== "keep") {
+      const proposed =
+        mode === "append"
+          ? format(data.drafts[idx]) + "\n" + draftChange.value
+          : draftChange.value;
+      const blocked = risks(proposed, idx);
+      if (blocked.length) {
+        popup("");
+        notify("未更新草稿：" + blocked[0]);
+        return;
+      }
+    }
     if (
       draftChange &&
       !mode &&
@@ -544,6 +553,7 @@ export function useWorkspace() {
     if (!pending) return;
     const s = pending.source;
     enter(s.text);
+    setAssign(pending.assignment);
     author(s.who);
     time(["模拟", "未标时"].includes(s.at) ? "" : s.at);
     sampleMode(pending.demo);

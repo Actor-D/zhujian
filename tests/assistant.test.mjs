@@ -99,7 +99,7 @@ test("问答：与事实冲突的结论被更正，无引用或引用不支持�
   assert.match(r.answer, /已按材料更正.*未显示业主同意 16 万/);
   assert.deepEqual(
     r.points.map((p) => p.kind),
-    ["原话", "原话", "待核", "未知", "待核"],
+    ["推断", "待核", "待核", "未知", "待核"],
   );
   assert.match(r.points[0].text, /没听过十六万/);
   assert.deepEqual(r.points[3].refs, []);
@@ -108,7 +108,7 @@ test("问答可引用已保存的新增材料编号", async () => {
   model({
     answer: "贺工要求先核算检查费",
     refs: ["added-1"],
-    points: [{ text: "贺工要先把坝面检查的费用", kind: "原话", refs: ["added-1"] }],
+    points: [{ text: "先把坝面检查的费用给我", kind: "原话", refs: ["added-1"] }],
   });
   const r = await (
     await call({

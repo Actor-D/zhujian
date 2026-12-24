@@ -26,7 +26,7 @@ export const RISK = {
 } as const;
 
 const QUESTION =
-  /[？?]$|吗|是否|能否|可否|能不能|可不可以|有没有|请确认|麻烦确认|请问|核实|待核|待确认/;
+  /[？?]$|吗|是否|能否|可否|能不能|可不可以|有没有|(?:请|麻烦|劳烦)(?:您|你|帮忙|再)*(?:确认|核实)|请问|(?:尚未|还未|未能|没有|未|待|需|需要)核实|待核|待确认/;
 const FEE = /费用|报价|预算|价格|价钱|收费|多少钱|成本|费|价/;
 const NUM = "(?:\\d[\\d,.]*|[一二两三四五六七八九十百千万]+)";
 
@@ -205,10 +205,8 @@ export function missingPoints(before: string, after: string, target: number) {
 /* ---------- 项目拆分（E01） ---------- */
 export type Group = "current" | "other" | "unclear";
 const OTHER = /望桐|王桐|号墩|桥墩|南渡|CT-26110|桥梁/i;
-const HERE =
-  /砚湖|坝|进水口|拦污栅|接缝|资料室|旧片|片子|照片|水深|杂物|清理|检查|框架|邱主任|吕师傅|运行中心|CT-26114/i;
-const CONTINUE =
-  /^(?:也|再|那|这|它|顺便|然后|并且|而且|一起|同样)|那张|这张|那个表|表格/;
+// 其他项目之后，只有明确的项目锚点才能切回砚湖。检查、费用、照片均可能跨项目。
+const HERE = /砚湖|坝面|查坝|进水口|拦污栅|邱主任|吕师傅|运行中心|CT-26114/i;
 
 export function splitProjects(text: string) {
   const parts = (
@@ -227,7 +225,7 @@ export function splitProjects(text: string) {
             ? "other"
             : here
               ? "current"
-              : prev !== "current" || (CONTINUE.test(p) && prev !== "current")
+              : prev !== "current"
                 ? "unclear"
                 : "current";
       prev = other ? "other" : group;

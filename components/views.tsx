@@ -9,6 +9,7 @@ import {
   Folder,
   Info,
   MapPin,
+  BookOpen,
   Search,
   Undo2,
 } from "lucide-react";
@@ -103,6 +104,10 @@ export function Overview() {
       </div>
       <div className="hero">
         <Lake />
+        <button className="guide-link" onClick={() => w.popup("使用教程")}>
+          <BookOpen size={16} />
+          使用教程
+        </button>
         <span>
           <MapPin size={16} />
           坝面检查与进水口杂物确认
@@ -140,7 +145,9 @@ export function Overview() {
           <ArrowRight />
         </Button>
         {first === 0 && !data.reviewed && (
-          <small className="priority-hint">先核对：旧照怎么拿、清理写不写</small>
+          <small className="priority-hint">
+            先核对：旧照怎么拿、清理写不写
+          </small>
         )}
       </div>
       <div className="section-title">
@@ -561,7 +568,15 @@ function PendingView() {
         >
           仅保存材料
         </Button>
-        <Button disabled={!checked.length} onClick={() => w.accept()}>
+        <Button
+          disabled={
+            !checked.length ||
+            selected.some(
+              (c) => c.field === "沟通草稿" && risks(c.value, idx).length > 0,
+            )
+          }
+          onClick={() => w.accept()}
+        >
           确认所选更新
         </Button>
       </div>

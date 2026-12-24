@@ -222,6 +222,45 @@ small {
   background: linear-gradient(15deg, #031c2caa, transparent 55%);
   z-index: -1;
 }
+.guide-link {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  color: white;
+  background: #073a40e6;
+  border: 1px solid #ffffff59;
+  border-radius: 7px;
+}
+.guide-link:hover, .guide-link:focus-visible {background: #075b58;}
+.guide-steps {
+  counter-reset: step;
+  margin: 18px 0;
+  display: grid;
+  gap: 15px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #435466;
+}
+.guide-steps li {position: relative; padding-left: 40px;}
+.guide-steps li::before {
+  counter-increment: step;
+  content: counter(step, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  font-weight: 600;
+  color: #08736b;
+  font-variant-numeric: tabular-nums;
+}
+.guide-steps strong {display: block; color: #112d39; font-size: 16px;}
+.guide-more {border-block: 1px solid #dce5e6; padding: 12px 0;}
+.guide-more summary {font-weight: 600; color: #03655f; cursor: pointer;}
 .hero > span {
   display: flex;
   align-items: center;
