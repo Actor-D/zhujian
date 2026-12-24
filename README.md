@@ -1,6 +1,10 @@
-# 潜航 AI · 砚湖水库销售工作台
+# 潜航 AI · 销售工作台
 
-**[打开在线工作台](https://qianhang-zhujian.framedhinny128.chatgpt.site/)**　免登录体验 · [AI 使用与开发过程](docs/development.md)
+本地完整版从 [我的项目](http://127.0.0.1:3117/#projects) 进入。可从空白项目开始，也可复制砚湖的原始材料。支持批量导入、整项目分析、引用核对、项目卡编辑与恢复、任务管理、分对象起草和语义风险复核。[本机识别安装、操作教程和验证记录](docs/full-workspace.md)
+
+## 砚湖水库演示
+
+**[打开之前发布的在线演示](https://qianhang-zhujian.framedhinny128.chatgpt.site/)**　线上未包含本轮完整版 · [AI 使用与开发过程](docs/development.md)
 
 林可刚结束水库拜访。明天下午要给邱主任一份能直接分工的资料清单，代理贺工另要费用估算。打开项目即可从原话核对、整理草稿，一直做到新增材料后逐项确认变更。
 
