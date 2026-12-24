@@ -1,0 +1,259 @@
+import { useState } from "react";
+import { Upload, Plus, Trash2 } from "lucide-react";
+import { Button } from "./ui/button";
+import type { Space } from "./studio";
+import type { Material, Project } from "@/lib/portfolio";
+function entry(text = "", name = "拜访记录"): Material {
+  const line = text.split("\n", 1)[0];
+  const who =
+    line.match(
+      /^(?:\[?[\d年月日/ .:\]-]+\s*)?([\u4e00-\u9fa5A-Za-z]{2,8})[：:]/,
+    )?.[1] ?? "";
+  const when =
+    line.match(
+      /(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?\s*)?\d{1,2}:\d{2}/,
+    )?.[0] ?? "";
+  return { id: crypto.randomUUID(), text, original: text, name, who, when };
+}
+async function extract(file: File) {
+  if (file.size > 16 * 1024 * 1024) throw Error("文件超过 16 MB");
+  const ext = file.name.split(".").pop()?.toLowerCase();
+  if (ext === "txt" || ext === "md") {
+    const bytes = await file.arrayBuffer();
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      return new TextDecoder("gb18030").decode(bytes);
+    }
+  }
+  const res = await fetch("/api/extract?format=" + ext, {
+    method: "POST",
+    body: file,
+  });
+  const data = await res.json();
+  if (!res.ok || !data.text) throw Error(data.error || "无法识别");
+  return data.text as string;
+}
+export function Materials({
+  p,
+  save,
+  analyze,
+}: {
+  p: Project;
+  save: Space["save"];
+  analyze?: (next: Project) => void;
+}) {
+  const [rows, set] = useState<Material[]>([]),
+    [progress, show] = useState(""),
+    [errors, fail] = useState<string[]>([]);
+  const chars = [...p.materials, ...rows].reduce(
+    (n, m) => n + m.text.length,
+    0,
+  );
+  const invalid =
+    chars > 50000 ||
+    p.materials.length + rows.length > 100 ||
+    rows.some((m) => !m.text.trim() || !m.name.trim());
+  async function files(input: File[]) {
+    const messages: string[] = [];
+    for (const [i, file] of input.entries()) {
+      show(
+        "正在本机解析 " + (i + 1) + " / " + input.length + " · " + file.name,
+      );
+      try {
+        const text = (await extract(file)).trim();
+        if (!text) throw Error("没有文字");
+        const row = entry(text, file.name);
+        set((prev) => [...prev, row]);
+      } catch (e) {
+        messages.push(file.name + " · " + (e as Error).message);
+      }
+    }
+    fail(messages);
+    show("");
+  }
+  async function submit(run: boolean) {
+    const materials = [...p.materials];
+    for (const row of rows) {
+      const text = row.text.trim();
+      if (
+        materials.some(
+          (m) => m.who === row.who && m.text === text && m.when === row.when,
+        )
+      ) {
+        fail(["发现重复材料，请移除重复项后保存。本批尚未写入。"]);
+        return;
+      }
+      materials.push({
+        ...row,
+        text,
+        original:
+          row.original && row.original !== text ? row.original : undefined,
+      });
+    }
+    show("正在保存");
+    try {
+      const next = await save({ ...p, materials, pending: undefined });
+      set([]);
+      fail([]);
+      if (run) analyze?.(next);
+    } catch {
+      /* 父级显示存储错误 */
+    } finally {
+      show("");
+    }
+  }
+  return (
+    <>
+      <h2>导入拜访材料</h2>
+      <p>
+        支持微信文本、TXT、Markdown、Word（.docx）、PDF、图片和录音。每个文件最多
+        16 MB。原文件不留存，校对后保存文字。请按项目分开导入。
+      </p>
+      <label className="studio-upload">
+        <Upload size={20} />
+        选择一个或多个文件
+        <input
+          type="file"
+          aria-label="批量选择文件"
+          className="sr-only"
+          multiple
+          disabled={!!progress}
+          accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp,.wav,.mp3,.m4a,.ogg,.flac,.webm"
+          onChange={(e) => {
+            const list = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            void files(list);
+          }}
+        />
+      </label>
+      <div className="studio-row mt-3">
+        <Button
+          variant="outline"
+          disabled={!!progress}
+          onClick={() => set([...rows, entry()])}
+        >
+          <Plus size={16} />
+          粘贴文字
+        </Button>
+        <small>全项目 {chars.toLocaleString()} / 50,000 字 · 最多 100 份</small>
+      </div>
+      {progress && <p role="status">{progress}</p>}
+      {errors.map((m, i) => (
+        <p className="warn" key={i} role="alert">
+          {m}
+        </p>
+      ))}
+      {rows.map((m, i) => {
+        const update = (change: Partial<Material>) =>
+          set((prev) =>
+            prev.map((r) => (r.id === m.id ? { ...r, ...change } : r)),
+          );
+        return (
+          <fieldset disabled={!!progress} className="studio-edit" key={m.id}>
+            <div className="studio-row">
+              <h3>待校对 · {i + 1}</h3>
+              <button
+                aria-label={"移除材料 " + (i + 1)}
+                onClick={() => set(rows.filter((r) => r !== m))}
+              >
+                <Trash2 size={17} />
+              </button>
+            </div>
+            <label>
+              材料名称
+              <input
+                maxLength={255}
+                value={m.name}
+                onChange={(e) => update({ name: e.target.value })}
+              />
+            </label>
+            <div className="studio-pair">
+              <label>
+                发言人或来源
+                <input
+                  maxLength={80}
+                  value={m.who}
+                  onChange={(e) => update({ who: e.target.value })}
+                />
+              </label>
+              <label>
+                时间
+                <input
+                  maxLength={60}
+                  placeholder="不确定可留空"
+                  value={m.when}
+                  onChange={(e) => update({ when: e.target.value })}
+                />
+              </label>
+            </div>
+            <label>
+              材料正文
+              <textarea
+                rows={6}
+                value={m.text}
+                onPaste={(e) => {
+                  if (!m.text) {
+                    const raw = e.clipboardData.getData("text");
+                    const hint = entry(raw);
+                    update({
+                      original: raw,
+                      who: m.who || hint.who,
+                      when: m.when || hint.when,
+                    });
+                  }
+                }}
+                onChange={(e) => update({ text: e.target.value })}
+              />
+            </label>
+          </fieldset>
+        );
+      })}
+      {rows.length > 0 && (
+        <>
+          <p>
+            请校对人名、数字、日期和项目归属。保存会清除未采纳的旧建议。
+            {analyze &&
+              "重新分析会把本项目全部校对文本和当前记录发送至 DeepSeek，产生调用费用。"}
+          </p>
+          {invalid && (
+            <p className="warn">
+              请补齐材料名称与正文，并确认总字数和份数不超限。
+            </p>
+          )}
+          <div className="studio-actions mb-6">
+            <Button
+              disabled={!!progress || invalid}
+              onClick={() => submit(false)}
+            >
+              仅保存材料
+            </Button>
+            {analyze && (
+              <Button
+                disabled={!!progress || invalid}
+                onClick={() => submit(true)}
+              >
+                保存并重新分析
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+      <h3>已保存材料 · {p.materials.length}</h3>
+      {p.materials.map((m) => (
+        <details key={m.id}>
+          <summary>
+            {m.name}　{m.who} {m.when}
+          </summary>
+          <p>{m.text}</p>
+          {m.original && (
+            <details>
+              <summary>校对前文本</summary>
+              <p>{m.original}</p>
+            </details>
+          )}
+        </details>
+      ))}
+    </>
+  );
+}

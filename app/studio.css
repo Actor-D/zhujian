@@ -1,3 +1,30 @@
+.studio-upload,
+.studio-edit {
+  border: 1px dashed #91bcb5;
+  border-radius: 8px;
+  background: #f4faf9;
+  padding: 18px;
+  margin: 16px 0;
+}
+.studio label.studio-upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 90px;
+  color: #086659;
+}
+.studio-upload:focus-within {
+  outline: 2px solid var(--sea);
+}
+.studio-edit {
+  border-style: solid;
+  min-width: 0;
+}
+.studio-edit label {
+  margin-top: 9px;
+}
 .studio {
   height: 100dvh;
   overflow: auto;

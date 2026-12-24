@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Art } from "./art";
+import { Materials } from "./materials";
 import {
   createProject,
   checkpoint,
@@ -78,7 +79,7 @@ export default function Studio({ demo }: { demo: () => void }) {
       select(next.id);
     }
   }
-  const tabs = ["项目卡", "版本记录"];
+  const tabs = ["项目卡", "拜访材料", "版本记录"];
   return (
     <div className="studio">
       <div className="studio-head">
@@ -174,6 +175,7 @@ export default function Studio({ demo }: { demo: () => void }) {
               ))}
             </div>
             <section key={p.id} className="studio-sheet">
+              {tab === "拜访材料" && <Materials p={p} save={save} />}
               {tab === "项目卡" && <ProjectCard p={p} save={save} go={go} />}
               {tab === "版本记录" && (
                 <>
