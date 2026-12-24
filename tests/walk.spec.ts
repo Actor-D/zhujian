@@ -78,3 +78,33 @@ test("移动端用自己的材料，跳步保护未保存内容，退出后可�
   await click("跟着示例练习");
   await expect(p.getByLabel("实操引导")).toContainText("1 / 7");
 });
+test("AI 使用咨询须主动提交且不携带当前项目，可回到引用章节", async ({
+  page: p,
+}) => {
+  const payloads: unknown[] = [];
+  await p.route("**/api/assistant", (r) => {
+    payloads.push(r.request().postDataJSON());
+    return r.fulfill({
+      json: {
+        answer: "点仅保存材料。",
+        chapter: "拜访材料",
+        quote: "「仅保存材料」不调用模型。",
+      },
+    });
+  });
+  await p.goto("/#projects");
+  await p.getByLabel("新项目名称").fill("不可外传的名称");
+  await button(p, "创建项目").click();
+  await button(p, "编辑项目卡").waitFor();
+  await button(p, "使用教程").click();
+  await p
+    .getByText(/AI 使用咨询/)
+    .first()
+    .click();
+  await p.getByLabel("产品使用问题").fill("如何免费保存？");
+  expect(payloads).toEqual([]);
+  await button(p, "提交咨询").click();
+  await button(p, "阅读「拜访材料」").click();
+  expect(payloads).toEqual([{ mode: "help", question: "如何免费保存？" }]);
+  await expect(p.getByRole("dialog")).toContainText("逐份校对");
+});

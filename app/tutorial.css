@@ -476,3 +476,42 @@
     padding: 0 5px;
   }
 }
+.help-ask {
+  margin: -5px 0 17px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.help-ask summary,
+.help-ask button:not([data-slot]) {
+  color: #05665e;
+  cursor: pointer;
+  font-weight: 550;
+}
+.help-ask summary span {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 13px;
+  margin-left: 6px;
+}
+.help-ask textarea {
+  resize: vertical;
+  margin: 9px 0;
+}
+.help-ask p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.help-ask small {
+  display: block;
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 740px) {
+  .help-ask {
+    margin: 0 0 10px;
+    padding-bottom: 9px;
+  }
+}

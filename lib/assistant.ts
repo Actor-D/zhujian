@@ -8,6 +8,7 @@ import {
 } from "./project.ts";
 import { z } from "zod";
 import { MAX_BODY_BYTES } from "./context.ts";
+import { helpAI } from "./help-ai.ts";
 import { visitAI } from "./visit-ai.ts";
 type Settings = {
   DEEPSEEK_API_KEY?: string;
@@ -267,6 +268,8 @@ export async function assistant(
   const body = await req.json().catch(() => null);
   if (["overview", "compose", "audit"].includes(body?.mode))
     return visitAI(body, settings, () => allow(settings), reserve);
+  if (body?.mode === "help")
+    return helpAI(body, settings, () => allow(settings), reserve);
   if (size > MAX_BODY_BYTES) return error("输入过长", 413);
   const parsed = request.safeParse(body);
   if (!parsed.success) return error("请检查输入，单次最多 4000 字", 400);

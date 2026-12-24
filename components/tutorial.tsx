@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { BookOpen, ChevronRight, Lightbulb, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Path } from "./walk";
+import { HelpQuestion } from "./help-question";
 import { Button } from "./ui/button";
 
 import { chapters, searchGuide } from "@/lib/guide";
@@ -203,6 +204,13 @@ export function useTutorial(
                 />
                 {query && <button onClick={() => search("")}>清空</button>}
               </div>
+              <HelpQuestion
+                select={(i) => {
+                  search("");
+                  set(i);
+                  body.current?.scrollTo(0, 0);
+                }}
+              />
               {query.trim() ? (
                 <div className="help-results">
                   <Dialog.Description role="status">
