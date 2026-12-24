@@ -16,7 +16,7 @@ test("两次新增任务均保留各自原话，重复输入不会写入", async
     await button(p, "新增材料").click();
     await p.locator("[role=dialog] textarea").fill(text);
     await button(p, "DeepSeek 实时分析").click();
-    await button(p, "确认更新").click();
+    await button(p, "确认所选更新").click();
   }
   await button(p, "跟进中心").click();
   await p.getByText("跟进确认点位").click();
@@ -74,7 +74,7 @@ test("只采纳两项，查看任务依据、撤销与重置", async ({ page: p 
   await button(p, "填入模拟消息").click();
   await button(p, "预览示例变更").click();
   await shot(p, "changes");
-  await button(p, "确认更新").click();
+  await button(p, "确认所选更新").click();
   await expect(p.getByText("暂缓清理", { exact: true })).toBeVisible();
   await button(p, "跟进中心").click();
   await expect(p.getByText("优先核算检查费", { exact: false })).toBeVisible();
@@ -227,7 +227,7 @@ test("QH-05 实时示例轮换，重复内容不再调用模型并可查看已�
   await expect(dialog.getByTestId("analyze-mode")).toContainText("预生成");
   await button(p, "试一条实时消息").click();
   await button(p, "DeepSeek 实时分析").click();
-  await button(p, "确认更新").click();
+  await button(p, "确认所选更新").click();
   expect(calls).toBe(1);
   await button(p, "用自己写的消息再试一次").click();
   await button(p, "试一条实时消息").click();
