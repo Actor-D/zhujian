@@ -293,3 +293,62 @@
     padding: 5px 14px;
   }
 }
+.tutorial-intro small {
+  display: block;
+  color: #476867;
+  margin-top: 6px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.tutorial-intro > div + div {
+  flex-wrap: wrap;
+}
+.help-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.help-search input,
+.help-ask textarea {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cadada;
+  border-radius: 7px;
+  font-size: 14px;
+  background: #f9fbfb;
+}
+.help-search button,
+.help-results b {
+  color: #006d63;
+  font-size: 14px;
+}
+.help-results button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+  text-align: left;
+  font-size: 14px;
+}
+.help-results span {
+  flex: 1;
+}
+.help-results button:hover {
+  background: #edf7f6;
+}
+@media (max-width: 740px) {
+  .help-search {
+    margin-bottom: 10px;
+  }
+  .help-search input {
+    font-size: 13px;
+  }
+  .tour-body .help-results button {
+    gap: 8px;
+  }
+}
