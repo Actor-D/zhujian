@@ -1,4 +1,10 @@
-import { evidence, fields, risks, people } from "@/lib/project";
+import {
+  evidence,
+  fields,
+  risks,
+  people,
+  separateProjects,
+} from "@/lib/project";
 import { z } from "zod";
 export const maxDuration = 40;
 const request = z.object({
@@ -59,7 +65,10 @@ export async function POST(req: Request) {
   if (!process.env.DEEPSEEK_API_KEY)
     return error("未配置 DeepSeek，仍可使用预生成案例", 503);
   if (!allow()) return error("演示调用已达上限，请稍后重试", 429);
-  const { mode, text, who, target, context } = parsed.data;
+  const { mode, who, target, context } = parsed.data;
+  const { current, other } = separateProjects(parsed.data.text);
+  const text = mode === "analyze" ? current : parsed.data.text;
+  if (!text) return error("这条消息涉及桥梁项目，请单独补充砚湖材料。", 400);
   const record = evidence.filter(
     (s) =>
       s.id !== "bridge" &&
@@ -73,7 +82,7 @@ export async function POST(req: Request) {
   const task = {
     ask: "仅回答砚湖项目问题，简洁分点，引用与问题相关的来源编号。无证据说材料未说明。",
     analyze:
-      "分析新增消息。quote必须逐字摘录新增消息的连续原文。仅提出确有变化的字段，每项至多一次。可选字段：" +
+      "分析新增消息。代理意向与实际要办的事分别提取。当对方明确要求给费用时，必须单列跟进任务，指明是核算检查费还是清理费。quote必须逐字摘录新增消息的连续原文。仅提出确有变化的字段，每项至多一次。可选字段：" +
       fields.join("、") +
       "。跟进任务必须是对林可的简短行动指令。沟通草稿为给发送者的完整新回复。非邱主任不得更新业主需求，代理不能代表业主。非贺旭不能更新代理意向。信息模糊时不提变更，说明需追问什么。桥梁消息排除。",
     rewrite:
@@ -127,6 +136,7 @@ export async function POST(req: Request) {
         : obj.changes.filter((c) => {
             if (
               !text.includes(c.quote) ||
+              !parsed.data.text.includes(c.quote) ||
               seen.has(c.field) ||
               /望桐|号墩|南渡/.test(c.value + c.quote)
             )
@@ -142,7 +152,9 @@ export async function POST(req: Request) {
             return true;
           });
     return Response.json({
-      answer: obj.answer,
+      answer:
+        (mode === "analyze" && other ? "已排除桥梁项目片段。" : "") +
+        obj.answer,
       refs: record.filter((s) => obj.refs.includes(s.id)).map((s) => s.id),
       changes,
     });

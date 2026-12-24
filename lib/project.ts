@@ -274,3 +274,15 @@ export function risks(input: string, target: number) {
     found.push("整套旧片不能外发，请安排现场查阅");
   return found;
 }
+export function separateProjects(text: string) {
+  const sections = text.split(
+    /(?<=[。；！？\n])|(?=(?:还有|另外|顺便)(?:望桐|南渡|桥梁))/u,
+  );
+  const other: string[] = [],
+    current: string[] = [];
+  for (const part of sections) {
+    if (/望桐|王桐|号墩|南渡|CT-26110|桥梁/i.test(part)) other.push(part);
+    else current.push(part);
+  }
+  return { current: current.join("").trim(), other: other.join("").trim() };
+}
