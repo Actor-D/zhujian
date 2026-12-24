@@ -203,6 +203,11 @@ export function Compose({ p, save, go }: Space) {
         </label>
         <label className="mt-4">
           当前正文 · {audience}
+          {p.drafts[audience] && (
+            <small className="block">
+              每类对象仅保存一份正文。保存新内容将替换此类别的原稿。
+            </small>
+          )}
           <textarea
             rows={7}
             maxLength={6000}

@@ -9,7 +9,6 @@ import {
   Folder,
   Info,
   MapPin,
-  BookOpen,
   Search,
   Undo2,
 } from "lucide-react";
@@ -104,10 +103,6 @@ export function Overview() {
       </div>
       <div className="hero">
         <Lake />
-        <button className="guide-link" onClick={() => w.popup("使用教程")}>
-          <BookOpen size={16} />
-          使用教程
-        </button>
         <span>
           <MapPin size={16} />
           坝面检查与进水口杂物确认

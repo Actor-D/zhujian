@@ -12,7 +12,7 @@ import {
   missingPoints,
   people,
 } from "@/lib/project";
-export function Dialogs() {
+export function Dialogs({ tutorial }: { tutorial: () => void }) {
   const w = useDesk(),
     used = (e: { text: string; who: string }) =>
       w.sources.some((s) => s.text === e.text.trim() && s.who === e.who),
@@ -190,46 +190,6 @@ export function Dialogs() {
               </div>
             </>
           )}
-          {m === "使用教程" && (
-            <>
-              <p>
-                你是销售林可，刚结束水库拜访。明天下午前，业主邱主任需要一份能分给同事准备的资料清单。
-              </p>
-              <ol className="guide-steps">
-                <li>
-                  <strong>看原话</strong>
-                  对照林可的请求和邱主任的回复，判断旧照片该怎么查。点引用可以回看完整消息。
-                </li>
-                <li>
-                  <strong>定口径</strong>
-                  切换选项，看看清单会增删哪些话。点「采纳，核对下一项」，再确认清理范围，点「采纳并起草」。
-                </li>
-                <li>
-                  <strong>复制清单</strong>
-                  确认收件人是邱主任，直接编辑正文。处理风险提示后预览并复制。复制不会发送微信，也不会完成任务。
-                </li>
-              </ol>
-              <details className="guide-more">
-                <summary>下一步怎样跟进新消息？</summary>
-                <p>
-                  回到「跟进中心」查看代理贺工的费用请求，点依据核对期限。代理的意见不能代替业主决定。
-                </p>
-                <p>
-                  点「新增材料」→「填入模拟消息」→「预览示例变更」。对照原话，只勾选要保留的更新，再确认。也可以只保存材料。
-                </p>
-              </details>
-              <small className="block my-4">
-                以上练习使用内置案例，不消耗模型额度。实时分析会把材料发给
-                DeepSeek，请只用虚构信息。
-              </small>
-              <div className="flex gap-2 justify-end flex-wrap">
-                <Button variant="ghost" onClick={close}>
-                  返回工作台
-                </Button>
-                <Button onClick={() => w.jump("photos")}>从旧照核对开始</Button>
-              </div>
-            </>
-          )}
           {m === "体验说明" && (
             <>
               <p>林可 · 沧汀水下科技销售</p>
@@ -241,7 +201,13 @@ export function Dialogs() {
               <p>
                 勾选、编辑及确认的内容保存在此浏览器。不会自动发送微信或写入外部系统。
               </p>
-              <Button variant="ghost" onClick={() => w.popup("使用教程")}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  close();
+                  tutorial();
+                }}
+              >
                 使用教程
               </Button>
               <Button variant="outline" onClick={() => w.popup("重置体验")}>

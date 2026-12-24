@@ -204,6 +204,11 @@ export function Tasks({ p, go, save }: Space) {
         已完成 {p.tasks.filter((t) => t.done).length} / {p.tasks.length}{" "}
         项。可从全项目分析中采纳建议，也可以手动补充。
       </p>
+      {p.pending && (
+        <p className="warn">
+          还有待采纳的分析建议。新增或勾选任务将清除这些建议，请先到「全项目分析」核对。
+        </p>
+      )}
       {p.tasks.map((t, i) => (
         <div className="studio-point" key={i}>
           <label>
@@ -258,7 +263,9 @@ export function Tasks({ p, go, save }: Space) {
         }}
       >
         <label>
-          新增任务
+          <span data-dirty={title || owner || due ? "yes" : "no"}>
+            新增任务
+          </span>
           <input
             maxLength={200}
             value={title}

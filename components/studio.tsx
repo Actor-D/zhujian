@@ -24,6 +24,7 @@ import {
   type Card,
 } from "@/lib/portfolio";
 import { readProjects, writeProject } from "@/lib/project-store";
+import { useTutorial } from "./tutorial";
 
 export type Space = {
   p: Project;
@@ -60,6 +61,17 @@ export default function Studio({ demo }: { demo: () => void }) {
       .catch((e) => fail(e.message));
   }, []);
   const p = list.find((row) => row.id === id);
+  const tutorial = useTutorial(true, p ? tab : "我的项目", (label) => {
+    if (analyzing || saving || !canLeave()) return false;
+    if (label === "砚湖演示") demo();
+    else if (label === "我的项目") {
+      select("");
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLInputElement>(".studio-new input")?.focus(),
+      );
+    } else go(label);
+    return true;
+  });
   useEffect(() => {
     document.querySelector(".studio")?.scrollTo(0, 0);
   }, [id, tab]);
@@ -133,11 +145,12 @@ export default function Studio({ demo }: { demo: () => void }) {
           <ChevronLeft size={17} />
           {p ? "我的项目" : "返回砚湖演示"}
         </button>
-        <span className="ml-auto text-sm">
-          {saving ? "正在保存…" : "本机工作区"}
-        </span>
+        {tutorial.entry}
+        <span className="text-sm">{saving ? "正在保存…" : "本机工作区"}</span>
       </div>
       <div className="studio-body">
+        {tutorial.modal}
+        {!p && tutorial.welcome}
         {error && (
           <p role="alert" className="warn">
             {error}
@@ -244,7 +257,8 @@ export default function Studio({ demo }: { demo: () => void }) {
                 <>
                   <h2>项目卡与任务快照</h2>
                   <p>
-                    保留最近 30 次改动前的状态。恢复不会删除材料或覆盖草稿。
+                    保留最近 30
+                    次改动前的状态。恢复会回退项目卡、报告和任务，并清除待采纳建议。材料和草稿不受影响。
                   </p>
                   {!p.history.length && (
                     <small>保存项目修改后，旧版本会出现在这里。</small>

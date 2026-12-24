@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import "./studio.css";
+import "./tutorial.css";
+import { useTutorial } from "@/components/tutorial";
 import {
   Layers,
   Calendar,
@@ -50,6 +52,11 @@ export default function Home() {
 }
 function Demo({ projects }: { projects: () => void }) {
   const w = useWorkspace();
+  const tutorial = useTutorial(false, "砚湖演示", (label) => {
+    if (label === "砚湖演示") w.jump("photos");
+    else projects();
+    return true;
+  });
   const View = [Overview, Review, Card, Tasks, Draft][w.page];
   return (
     <Workspace.Provider value={w}>
@@ -129,12 +136,8 @@ function Demo({ projects }: { projects: () => void }) {
             </Button>
             <button onClick={projects}>我的项目</button>
             <span className="breadcrumb"> /　CT-26114</span>
-            <Button
-              className="ml-auto"
-              variant="outline"
-              onClick={w.add}
-              disabled={!!w.busy}
-            >
+            {tutorial.entry}
+            <Button variant="outline" onClick={w.add} disabled={!!w.busy}>
               <Plus />
               新增材料
             </Button>
@@ -174,13 +177,15 @@ function Demo({ projects }: { projects: () => void }) {
             </div>
           )}
           <article key={w.page}>
+            {w.page === 0 && tutorial.welcome}
             <View />
           </article>
         </main>
         <aside>
           <Assistant />
         </aside>
-        <Dialogs />
+        <Dialogs tutorial={tutorial.open} />
+        {tutorial.modal}
         {w.notice && (
           <div role="status" className="toast">
             {w.notice}
