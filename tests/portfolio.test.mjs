@@ -7,6 +7,7 @@ import {
   requestProject,
 } from "../lib/portfolio.ts";
 import { assistant } from "../lib/assistant.ts";
+import { scanDraft, audiences } from "../lib/draft-check.ts";
 
 const source = {
   id: "m1",
@@ -20,6 +21,44 @@ const evidence = [{ id: "m1", quote: "周四前给我清单" }];
 const project = () => ({
   ...createProject("北仓试点"),
   materials: [source, { ...source, id: "m2", text: "预算待批。" }],
+});
+const writing = {
+  audience: audiences[0],
+  recipient: "林总",
+  draft: "内部成本300元",
+  instruction: "简短",
+  tone: "微信",
+};
+test("真实请求结构下仅保留本项目可定位的文案引用", async (t) => {
+  const result = await exercise(
+    t,
+    project(),
+    { ...writing, mode: "compose" },
+    {
+      text: "请确认清单。",
+      refs: [...evidence, { id: "wrong", quote: "无依据" }],
+      issues: [],
+    },
+  );
+  assert.deepEqual(result.refs, evidence);
+});
+test("模型审核结果保留风险原句，本地同时拦截外发内部成本", async (t) => {
+  const issue = {
+    phrase: "内部成本300元",
+    level: "block",
+    reason: "内部信息",
+    suggestion: "删除",
+  };
+  const result = await exercise(
+    t,
+    project(),
+    { ...writing, mode: "audit" },
+    { issues: [issue] },
+  );
+  assert.deepEqual(result.issues, [issue]);
+  assert.equal(scanDraft(writing.draft, writing.audience)[0].level, "block");
+  assert.deepEqual(scanDraft("不能保证到货时间。", writing.audience), []);
+  assert.deepEqual(scanDraft(writing.draft, "公司领导"), []);
 });
 export async function exercise(t, p, job, reply) {
   const mock = t.mock.method(globalThis, "fetch", async (url, init) => {

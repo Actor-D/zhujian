@@ -53,6 +53,7 @@ export type Project = Snapshot & {
   materials: Material[];
   history: { time: string; reason: string; state: Snapshot }[];
   drafts: Record<string, string>;
+  draftRefs?: Record<string, Citation[]>;
   pending?: Report;
   updated: string;
 };

@@ -12,6 +12,7 @@ import {
 import { Button } from "./ui/button";
 import { Art } from "./art";
 import { Materials } from "./materials";
+import { Compose } from "./compose";
 import { Analysis, Tasks, Sources } from "./analysis";
 import { requestProject, type Report } from "@/lib/portfolio";
 import {
@@ -37,6 +38,12 @@ const date = (s: string) =>
     minute: "2-digit",
   });
 export default function Studio({ demo }: { demo: () => void }) {
+  function canLeave() {
+    return (
+      !document.querySelector('.studio [data-dirty="yes"]') ||
+      confirm("本页有尚未保存的内容，离开会丢失。确认离开？")
+    );
+  }
   const [list, set] = useState<Project[]>([]),
     [ready, loaded] = useState(false),
     [error, fail] = useState(""),
@@ -96,7 +103,14 @@ export default function Studio({ demo }: { demo: () => void }) {
       run(false);
     }
   }
-  const tabs = ["项目卡", "拜访材料", "全项目分析", "跟进任务", "版本记录"];
+  const tabs = [
+    "项目卡",
+    "拜访材料",
+    "全项目分析",
+    "跟进任务",
+    "跟进文案",
+    "版本记录",
+  ];
   return (
     <div className="studio">
       <div className="studio-head">
@@ -106,7 +120,12 @@ export default function Studio({ demo }: { demo: () => void }) {
         </div>
         <button
           disabled={analyzing || saving}
-          onClick={() => (p ? select("") : demo())}
+          onClick={() => {
+            if (canLeave()) {
+              if (p) select("");
+              else demo();
+            }
+          }}
         >
           <ChevronLeft size={17} />
           {p ? "我的项目" : "返回砚湖演示"}
@@ -193,7 +212,9 @@ export default function Studio({ demo }: { demo: () => void }) {
                   disabled={saving || analyzing}
                   key={t}
                   aria-pressed={tab === t}
-                  onClick={() => go(t)}
+                  onClick={() => {
+                    if (tab !== t && canLeave()) go(t);
+                  }}
                 >
                   {t}
                 </button>
@@ -214,6 +235,7 @@ export default function Studio({ demo }: { demo: () => void }) {
                 />
               )}
               {tab === "跟进任务" && <Tasks p={p} go={go} save={save} />}
+              {tab === "跟进文案" && <Compose p={p} go={go} save={save} />}
               {tab === "项目卡" && <ProjectCard p={p} save={save} go={go} />}
               {tab === "版本记录" && (
                 <>
@@ -356,7 +378,7 @@ function ProjectCard({ p, save, go }: Space) {
           .catch(() => {});
       }}
     >
-      <h2>编辑项目卡</h2>
+      <h2 data-dirty={card !== p.card ? "yes" : "no"}>编辑项目卡</h2>
       <p>
         联系人每行一位，可写明角色和决策权限。保存后将清除基于旧记录的待采纳建议。
       </p>

@@ -265,7 +265,7 @@ export async function assistant(
   const size = Number(req.headers.get("content-length"));
   if (size > 400000) return error("项目内容过长，请拆分材料", 413);
   const body = await req.json().catch(() => null);
-  if (body?.mode === "overview")
+  if (["overview", "compose", "audit"].includes(body?.mode))
     return visitAI(body, settings, () => allow(settings), reserve);
   if (size > MAX_BODY_BYTES) return error("输入过长", 413);
   const parsed = request.safeParse(body);

@@ -105,7 +105,7 @@ export function Materials({
   }
   return (
     <>
-      <h2>导入拜访材料</h2>
+      <h2 data-dirty={rows.length || progress ? "yes" : "no"}>导入拜访材料</h2>
       <p>
         支持微信文本、TXT、Markdown、Word（.docx）、PDF、图片和录音。每个文件最多
         16 MB。原文件不留存，校对后保存文字。请按项目分开导入。
