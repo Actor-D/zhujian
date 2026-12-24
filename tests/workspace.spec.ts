@@ -25,8 +25,8 @@ test("两次新增任务均保留各自原话，重复输入不会写入", async
   await expect(p.locator("aside")).toContainText("预约查阅");
   await button(p, "新增材料").click();
   await p.locator("[role=dialog] textarea").fill("预约查阅");
-  await button(p, "DeepSeek 实时分析").click();
-  await expect(p.getByText("该消息已在项目材料中")).toBeVisible();
+  await expect(p.getByText("这条消息已在项目材料中")).toBeVisible();
+  await expect(button(p, "DeepSeek 实时分析")).toBeDisabled();
 });
 const shot = async (page: Page, name: string) => {
   if (process.env.REVIEW_SHOTS)
@@ -128,4 +128,117 @@ test("离线失败保留新增材料，不伪造分析", async ({ page: p }) => 
   await button(p, "DeepSeek 实时分析").click();
   await expect(input).toHaveValue("新的材料");
   await expect(p.getByText("暂不可用")).toBeVisible();
+});
+test("QH-01~03 业主与代理收件人下，风险句禁用复制，正常句可复制", async ({
+  page: p,
+}) => {
+  await button(p, "沟通助手").first().click();
+  const copy = p.getByRole("button", { name: /复制微信/ });
+  const cases: [string, boolean][] = [
+    ["费用三千块左右。", false],
+    ["报价包括清理进水口杂物。", false],
+    ["请确认水深。我们保证清理干净。", false],
+    ["我们可以先看清情况，再评估能否清理。", true],
+    ["到时我们一块去资料室。", true],
+    ["请确认是否可以清理干净？", true],
+  ];
+  for (const [target, label] of [
+    [0, "草稿段落 3"],
+    [1, "草稿段落 1"],
+  ] as const) {
+    await p.getByLabel("收件人").selectOption(String(target));
+    const box = p.getByLabel(label);
+    const original = await box.inputValue();
+    for (const [text, ok] of cases) {
+      await box.fill(text);
+      if (ok) await expect(copy).toBeEnabled();
+      else {
+        await expect(copy).toBeDisabled();
+        await expect(p.locator("main .warn").first()).toContainText("问题句");
+      }
+    }
+    await box.fill("请确认水深。我们保证清理干净。");
+    await expect(p.locator("main .warn")).toHaveCount(1);
+    await expect(p.locator("main .warn")).toContainText("“我们保证清理干净。”");
+    await expect(p.locator("main .warn")).not.toContainText("请确认水深");
+    await box.fill(original);
+    await expect(copy).toBeEnabled();
+  }
+});
+test("QH-04 四种选项组合的预览列出全部增删，成稿与预览一致", async ({
+  page: p,
+}) => {
+  const preview = p.getByTestId("choice-preview");
+  for (const photo of ["到资料室查阅", "先确认可提供范围"])
+    for (const clear of ["先观察，再评估工具", "暂缓，留作内部跟进"]) {
+      await button(p, "项目总览").first().click();
+      await p.locator("aside").getByText("邱主任 · 微信 17:18").click();
+      await p.getByLabel(photo).check();
+      await button(p, "采纳，核对下一项").click();
+      await p.getByLabel(clear).check();
+      const added = (
+        await preview.locator("p:not(.line-through)").allInnerTexts()
+      ).map((x) => x.replace(/^\+\s*/, ""));
+      const removed = (
+        await preview.locator("p.line-through").allInnerTexts()
+      ).map((x) => x.replace(/^−\s*/, ""));
+      if (clear.startsWith("暂缓"))
+        expect(removed).toContain("进水口先看清情况，再单独评估能否清理。");
+      await button(p, "采纳并起草").click();
+      if (await p.getByRole("dialog").isVisible())
+        await button(p, "采用新稿").click();
+      const text = (
+        await p
+          .locator(".paper textarea")
+          .evaluateAll((els) =>
+            els.map((e) => (e as HTMLTextAreaElement).value),
+          )
+      ).join("\n");
+      for (const s of added) expect(text).toContain(s);
+      for (const s of removed) expect(text).not.toContain(s);
+    }
+});
+test("QH-05 实时示例轮换，重复内容不再调用模型并可查看已有记录", async ({
+  page: p,
+}) => {
+  let calls = 0;
+  await p.route("**/api/assistant", (r) => {
+    calls++;
+    const { text } = r.request().postDataJSON();
+    return r.fulfill({
+      json: {
+        answer: "核对",
+        refs: [],
+        changes: [
+          { field: "跟进任务", value: "已记录", quote: text.slice(0, 6) },
+        ],
+      },
+    });
+  });
+  const dialog = p.getByRole("dialog");
+  await button(p, "新增材料").click();
+  await button(p, "试一条实时消息").click();
+  const first = await dialog.locator("textarea").inputValue();
+  await expect(dialog.getByTestId("analyze-mode")).toContainText("实时调用");
+  await button(p, "换一条示例").click();
+  expect(await dialog.locator("textarea").inputValue()).not.toBe(first);
+  await expect(dialog.getByLabel("消息来源")).toHaveValue("吕师傅");
+  await button(p, "填入模拟消息").click();
+  await expect(dialog.getByTestId("analyze-mode")).toContainText("预生成");
+  await button(p, "试一条实时消息").click();
+  await button(p, "DeepSeek 实时分析").click();
+  await button(p, "确认更新").click();
+  expect(calls).toBe(1);
+  await button(p, "用自己写的消息再试一次").click();
+  await button(p, "试一条实时消息").click();
+  expect(await dialog.locator("textarea").inputValue()).not.toBe(first);
+  await dialog.getByLabel("消息来源").selectOption("邱主任");
+  await dialog.locator("textarea").fill(first);
+  await expect(dialog.getByTestId("analyze-mode")).toContainText(
+    "已在项目材料中",
+  );
+  await expect(button(p, "DeepSeek 实时分析")).toBeDisabled();
+  await button(p, "查看已有记录").click();
+  await expect(p.getByText("变更记录")).toBeVisible();
+  expect(calls).toBe(1);
 });

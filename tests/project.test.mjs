@@ -8,6 +8,8 @@ import {
   risks,
   exampleChanges,
   example,
+  riskHits,
+  choiceDiff,
 } from "../lib/project.ts";
 test("四项待办可回查，代理两条微信独立定位", () => {
   assert.equal(tasks.length, 4);
@@ -25,6 +27,58 @@ test("分开识别水深、报价、清理承诺和项目串线", () => {
   assert.deepEqual(risks("整套旧片无需外发", 0), []);
   for (const x of [0, 1])
     for (const y of [0, 1]) assert.deepEqual(risks(format(draft(x, y)), 0), []);
+});
+const AMOUNT = "费用未经核定，请移除具体金额";
+const SCOPE = "清理范围尚未确认，请勿写成已包含清理";
+const PROMISE = "清理能力或承接范围未确认，请改成单独评估";
+test("QH-01 口语金额识别，不误拦“一块”“两块区域”", () => {
+  for (const s of ["费用三千块左右", "三千块钱就够", "费用两万左右"])
+    assert.deepEqual(risks(s, 0), [AMOUNT], s);
+  for (const s of ["到时我们一块去资料室", "请看这两块区域", "千万别外发整套"])
+    assert.deepEqual(risks(s, 0), [], s);
+});
+test("QH-02 已包含清理的肯定句提示范围风险", () => {
+  for (const s of ["报价包括清理进水口杂物。", "这次服务包含清理。"])
+    assert.deepEqual(risks(s, 0), [SCOPE], s);
+  assert.deepEqual(risks("保证清理干净", 0), [PROMISE]);
+  for (const s of ["此次报价不包含清理", "检查范围包括清理吗？"])
+    assert.deepEqual(risks(s, 0), [], s);
+  assert.deepEqual(risks("本次包括清理，但不能保证清干净", 0), [SCOPE]);
+});
+test("QH-03 询问与评估放行，明确承诺拦截并定位到句", () => {
+  for (const s of [
+    "请确认是否可以清理干净？",
+    "我们可以先看清情况，再评估能否清理。",
+    "我们一定先看清楚杂物情况",
+    "明天一定把清单发您",
+  ])
+    assert.deepEqual(risks(s, 0), [], s);
+  for (const s of ["我们可以清理干净", "我们一定能把杂物清走"])
+    assert.deepEqual(risks(s, 0), [PROMISE], s);
+  assert.deepEqual(riskHits("请确认水深。我们保证清理干净。", 0), [
+    { message: PROMISE, clause: "我们保证清理干净。" },
+  ]);
+});
+test("QH-04 清理选项的差异覆盖第 2 项和第 3 项", () => {
+  const d = choiceDiff([0, 1], 1);
+  assert.ok(d.removed.includes("进水口先看清情况，再单独评估能否清理。"));
+  assert.ok(d.added.some((x) => x.includes("按点对照新旧影像")));
+  for (const x of [0, 1])
+    for (const y of [0, 1]) {
+      const text = format(draft(x, y));
+      for (const step of [0, 1]) {
+        const { added, removed } = choiceDiff([x, y], step);
+        assert.ok(added.length > 0);
+        assert.ok(added.every((s) => text.includes(s)));
+        assert.ok(removed.every((s) => !text.includes(s)));
+      }
+    }
+});
+test("业主清单写明按点对照和现场查阅", () => {
+  const text = format(draft());
+  assert.match(text, /按点整理新旧影像并附位置索引/);
+  assert.match(text, /不用外发整套/);
+  assert.match(text, /单独评估能否清理/);
 });
 test("代理新增消息不能替业主确认", () =>
   assert.ok(
