@@ -46,6 +46,7 @@ export function Sources({ p, refs }: { p: Project; refs: Citation[] }) {
     </>
   );
 }
+import { practiceReport } from "@/lib/coaching";
 export function Analysis({
   p,
   save,
@@ -54,6 +55,7 @@ export function Analysis({
   busy,
 }: Space & { analyze: (p: Project) => void; busy: boolean }) {
   const r = p.pending ?? p.report;
+  const preview = practiceReport(p);
   const [fields, select] = useState<FieldKey[]>([]),
     [tasks, pick] = useState<number[]>([]);
   return (
@@ -77,6 +79,21 @@ export function Analysis({
         将当前项目卡、任务与全部 {p.materials.length} 份校对后的材料发送至
         DeepSeek。会消耗模型额度，新结果会替换上次未采纳的建议。
       </p>
+      {preview && (
+        <div className="studio-result">
+          <b>这份虚构材料可以免费练习</b>
+          <p>
+            使用预设内容练习对照原文和采纳建议。预设报告只展示示例中的信息。
+          </p>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => save({ ...p, pending: preview }).catch(() => {})}
+          >
+            载入练习报告
+          </Button>
+        </div>
+      )}
       {r && (
         <>
           <div className="studio-result">

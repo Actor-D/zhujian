@@ -250,3 +250,27 @@
     min-height: 38px;
   }
 }
+.studio .material-tips {
+  background: #f5f9f9;
+  padding: 13px 17px;
+  border: none;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.material-tips .studio-pair {
+  border-left: 3px solid #94c6bd;
+  padding-left: 14px;
+}
+.material-tips .studio-actions {
+  margin: 0;
+}
+.material-clues {
+  font-size: 14px;
+  color: #12574f;
+  line-height: 1.7;
+  margin-top: 12px;
+}
+.material-clues small {
+  display: block;
+  color: var(--muted);
+}

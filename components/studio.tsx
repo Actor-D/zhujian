@@ -24,6 +24,7 @@ import {
   type Card,
 } from "@/lib/portfolio";
 import { readProjects, writeProject } from "@/lib/project-store";
+import { guidance } from "@/lib/coaching";
 import { useTutorial } from "./tutorial";
 
 export type Space = {
@@ -353,16 +354,10 @@ function ProjectCard({ p, save, go }: Space) {
                   ? "已保存分析报告"
                   : "材料已就绪"}
           </b>
-          <p>
-            {p.pending?.summary ||
-              p.report?.summary ||
-              "导入拜访材料，核对模型引用的原话，采纳项目变化和跟进任务。"}
-          </p>
-          {!p.pending &&
-            p.report &&
-            p.report.ids.length !== p.materials.length && (
-              <p className="warn">有新增材料尚未纳入该报告，请重新分析。</p>
-            )}
+          {(p.pending || p.report) && (
+            <p>{p.pending?.summary || p.report?.summary}</p>
+          )}
+          <p>{guidance(p)}</p>
           <Button
             onClick={() => go(p.materials.length ? "全项目分析" : "拜访材料")}
           >

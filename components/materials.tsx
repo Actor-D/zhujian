@@ -3,6 +3,86 @@ import { Upload, Plus, Trash2 } from "lucide-react";
 import { Button } from "./ui/button";
 import type { Space } from "./studio";
 import type { Material, Project } from "@/lib/portfolio";
+import { samples, missingClues, template } from "@/lib/coaching";
+function MaterialTips({
+  practice,
+  insert,
+}: {
+  practice: boolean;
+  insert: (m: Material) => void;
+}) {
+  const [note, set] = useState("");
+  return (
+    <details className="material-tips" open={practice || undefined}>
+      <summary>怎样写一份有用的记录？查看模板与行业示例</summary>
+      <p>
+        可以直接粘贴原话，模板只用于查漏。分清对方说了什么、你怎么判断、还有什么待确认。
+      </p>
+      <div className="studio-pair">
+        <div>
+          <b>信息不足</b>
+          <p>客户想换设备，周四给他。</p>
+        </div>
+        <div>
+          <b>便于核对</b>
+          <p>{samples[0].text}</p>
+        </div>
+      </div>
+      <details>
+        <summary>通用沟通记录模板</summary>
+        <p>{template}</p>
+        <Button
+          variant="outline"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(template);
+              set("已复制，请删除未填写的行。");
+            } catch {
+              set("请选中上面的模板手动复制。");
+            }
+          }}
+        >
+          复制空白模板
+        </Button>{" "}
+        <small role="status">{note}</small>
+      </details>
+      <b>虚构练习材料</b>
+      <p>
+        选择一份加入待校对区，不会自动保存。请使用单独的练习项目，避免和客户资料混用。
+      </p>
+      <div className="studio-actions">
+        {samples.map((s) => (
+          <Button
+            variant="outline"
+            key={s.name}
+            onClick={() =>
+              insert({
+                ...entry(s.text, s.name + " · 虚构练习"),
+                who: s.who,
+                when: s.when,
+              })
+            }
+          >
+            {s.industry}示例
+          </Button>
+        ))}
+      </div>
+    </details>
+  );
+}
+function Clues({ row }: { row: Material }) {
+  if (!row.text.trim()) return null;
+  const missing = missingClues(row);
+  return (
+    <div className="material-clues">
+      <b>本地检查</b>　
+      {missing.length
+        ? "可再核对" + missing.join("、") + "。未知项可留空，不影响保存。"
+        : "六类信息均有线索。请确认时间、金额和授权是否准确。"}
+      <small>按关键词提示，不能判断内容真实性。</small>
+    </div>
+  );
+}
 function entry(text = "", name = "拜访记录"): Material {
   const line = text.split("\n", 1)[0];
   const who =
@@ -38,7 +118,9 @@ export function Materials({
   p,
   save,
   analyze,
+  practice = false,
 }: {
+  practice?: boolean;
   p: Project;
   save: Space["save"];
   analyze?: (next: Project) => void;
@@ -111,6 +193,10 @@ export function Materials({
         16
         MB。文件在本机解析，原附件请自行保留。按项目分开导入，仅使用虚构或获授权的脱敏材料。
       </p>
+      <MaterialTips
+        practice={practice}
+        insert={(m) => set((prev) => [...prev, m])}
+      />
       <label className="studio-upload">
         <Upload size={20} />
         选择一个或多个文件
@@ -207,6 +293,7 @@ export function Materials({
                 onChange={(e) => update({ text: e.target.value })}
               />
             </label>
+            <Clues row={m} />
           </fieldset>
         );
       })}
