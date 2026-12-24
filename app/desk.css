@@ -525,11 +525,15 @@ aside .scroll {
   grid-template-columns: 25% 29% 7% 39%;
   min-height: 52px;
 }
-.diff input:not([type="checkbox"]) {
+.diff textarea {
+  field-sizing: content;
+  min-width: 0;
+  resize: vertical;
+  max-height: 180px;
   width: 100%;
   padding: 4px;
 }
-.diff input:hover {
+.diff textarea:hover {
   background: white;
 }
 .diff svg {
@@ -597,7 +601,6 @@ aside .scroll {
 .paper textarea {
   field-sizing: content;
   width: 100%;
-  resize: vertical;
   min-height: 1.6em;
   display: block;
   padding: 3px 4px;

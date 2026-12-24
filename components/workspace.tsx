@@ -36,6 +36,9 @@ type RecordState = {
   added: Source[];
   history: string[];
   choices: number[];
+  work: { title: string; source: Source }[];
+  priceUpdate?: { title: string; source: Source };
+  reviewed: boolean;
 };
 const clean: RecordState = {
   values: original,
@@ -45,6 +48,8 @@ const clean: RecordState = {
   added: [],
   history: [],
   choices: [0, 0],
+  work: [],
+  reviewed: false,
 };
 type Answer = {
   question: string;
@@ -85,7 +90,7 @@ export function useWorkspace() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(key);
-      if (raw) set(JSON.parse(raw));
+      if (raw) set({ ...clean, ...JSON.parse(raw) });
     } catch {
       notify("本地数据无法读取");
     }
@@ -155,6 +160,7 @@ export function useWorkspace() {
       jump("clear");
       return;
     }
+    patch({ reviewed: true });
     if (
       data.ready &&
       format(data.drafts[0]) !== format(draft(...data.choices))
@@ -223,7 +229,7 @@ export function useWorkspace() {
         const res = await ai("ask", q);
         answer((a) => [...a, { question: q, ...res }]);
       } catch (e) {
-        if (q.includes("16") || q.includes("十六"))
+        if (/报\s*(16|十六)\s*万/.test(q))
           answer((a) => [
             ...a,
             {
@@ -242,6 +248,12 @@ export function useWorkspace() {
     });
   }
   function add() {
+    if (pending) {
+      go(2);
+      showDiff(true);
+      notify("请先确认或取消上一批变更");
+      return;
+    }
     fail("");
     popup("新增材料");
   }
@@ -299,7 +311,16 @@ export function useWorkspace() {
         next.drafts[idx] = [value];
         if (!idx) next.ready = true;
       } else next.values[field] = value;
-      if (field === "跟进任务") next.done = next.done.filter((x) => x !== 4);
+      if (field === "跟进任务") {
+        const job = { title: value, source: pending.source };
+        if (
+          pending.source.who === "贺旭" &&
+          /检查费|核算|估价|报价|费用/.test(value)
+        ) {
+          next.priceUpdate = job;
+          next.done = next.done.filter((x) => x !== 2);
+        } else next.work.push(job);
+      }
     }
     next.history.unshift(
       pending.source.who +
@@ -313,26 +334,26 @@ export function useWorkspace() {
     showDiff(false);
     notify("已保存材料，更新 " + selected.length + " 项");
   }
+  const activeDraft = useRef({ target, page, parts: data.drafts[target] });
+  activeDraft.current = { target, page, parts: data.drafts[target] };
   function rewrite() {
     const current = format(data.drafts[target]);
     run("rewrite", async () => {
       const r = await ai("rewrite", current);
+      const active = activeDraft.current;
+      if (
+        active.target !== target ||
+        active.page !== 4 ||
+        format(active.parts) !== current
+      ) {
+        notify("草稿已变化，未应用旧建议");
+        return;
+      }
       replace(r.answer);
       popup("采用新稿");
     });
   }
-  const work = [
-    {
-      title: "新增跟进",
-      person: data.added.at(-1)?.who || "林可",
-      day: "待安排",
-      state: "待跟进",
-      refs: [data.added.at(-1)?.id || "note"],
-      tip: "由新增材料确认的任务。",
-    },
-  ];
   return {
-    work,
     data,
     patch,
     page,

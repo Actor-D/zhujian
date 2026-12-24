@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Calendar,
-  Check,
   Clock3,
   Copy,
   FileCheck2,
@@ -16,15 +15,7 @@ import {
 import { useDesk } from "./workspace";
 import { Lake, Rov } from "./art";
 import { Button } from "./ui/button";
-import {
-  tasks,
-  tabs,
-  original,
-  format,
-  risks,
-  people,
-  type Field,
-} from "@/lib/project";
+import { tasks, tabs, format, risks, people } from "@/lib/project";
 export function Tabs({
   labels,
   value,
@@ -296,7 +287,7 @@ export function Card() {
           ].map(([k, v]) => (
             <div key={k} className="record">
               <small>{k}</small>
-              {v}
+              <span>{v}</span>
             </div>
           ))}
           <div className="section-title">
@@ -379,7 +370,8 @@ export function Card() {
                 {c.field === "沟通草稿" ? "保留原稿" : data.values[c.field]}
               </span>
               <ArrowRight size={17} />
-              <input
+              <textarea
+                rows={1}
                 aria-label={"编辑" + c.field}
                 title={c.value}
                 value={c.value}
@@ -421,11 +413,27 @@ export function Card() {
   );
 }
 export function taskList(w: ReturnType<typeof useDesk>) {
-  const v = w.data.values["跟进任务"];
-  if (v === original["跟进任务"]) return tasks;
-  if (/检查费|核算|估价|报价/.test(v))
-    return tasks.map((t, i) => (i === 2 ? { ...t, title: v } : t));
-  return [...tasks, { ...w.work[0], title: v }];
+  const { work, priceUpdate } = w.data;
+  const base = tasks.map((t, i) =>
+    i === 2 && priceUpdate
+      ? {
+          ...t,
+          title: priceUpdate.title,
+          refs: [priceUpdate.source.id, ...t.refs],
+        }
+      : t,
+  );
+  return [
+    ...base,
+    ...work.map(({ source, title }) => ({
+      title,
+      person: source.who,
+      day: "待安排",
+      state: "待跟进",
+      refs: [source.id],
+      tip: "由新增材料确认的任务。",
+    })),
+  ];
 }
 export function Tasks() {
   const w = useDesk(),
@@ -434,6 +442,10 @@ export function Tasks() {
   const list = items
     .map((t, i) => ({ ...t, i }))
     .filter((t) => +w.data.done.includes(t.i) === finished);
+  const next = list.find((t) => t.i === w.task)?.i ?? list[0]?.i ?? -1;
+  useEffect(() => {
+    w.selectTask(next);
+  }, [next, w.selectTask]);
   return (
     <>
       <div className="heading">

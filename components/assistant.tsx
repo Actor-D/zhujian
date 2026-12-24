@@ -248,9 +248,13 @@ export function Assistant() {
         {(w.page !== 1 || w.chat) && (
           <Tabs
             labels={[
-              ["待核对 2", "依据核对", "影响分析", "任务依据", "发送前检查"][
-                w.page
-              ],
+              [
+                w.data.reviewed ? "已核对 2" : "待核对 2",
+                "依据核对",
+                "影响分析",
+                "任务依据",
+                "发送前检查",
+              ][w.page],
               "项目问答",
             ]}
             value={Number(w.chat)}
