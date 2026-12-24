@@ -113,6 +113,31 @@ export default function Home() {
               <Sparkle />
             </Button>
           </header>
+          {w.storage && (
+            <div className="warn mx-6" role="alert" data-testid="storage-alert">
+              {w.storage.kind === "corrupt"
+                ? "本地记录无法读取（可能已损坏或来自更新的版本）。原数据仍保留在浏览器中，未被覆盖，本次修改暂不保存。"
+                : "浏览器没有保存本次修改（存储被禁用或空间不足）。关闭页面前请导出或复制需要保留的内容。"}
+              <button className="link ml-2" onClick={w.exportRaw}>
+                导出{w.storage.kind === "corrupt" ? "原数据" : "当前记录"}
+              </button>
+              {w.storage.kind === "corrupt" && (
+                <button
+                  className="link ml-2"
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "用初始案例替换无法读取的本地记录？建议先导出原数据。",
+                      )
+                    )
+                      w.discardStorage();
+                  }}
+                >
+                  改用初始案例
+                </button>
+              )}
+            </div>
+          )}
           <article key={w.page}>
             <View />
           </article>

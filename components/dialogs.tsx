@@ -2,7 +2,16 @@ import * as D from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useDesk } from "./workspace";
 import { Button } from "./ui/button";
-import { example, liveExamples, format, draft, evidence } from "@/lib/project";
+import {
+  example,
+  liveExamples,
+  format,
+  draft,
+  evidence,
+  riskHits,
+  missingPoints,
+  people,
+} from "@/lib/project";
 export function Dialogs() {
   const w = useDesk(),
     used = (e: { text: string; who: string }) =>
@@ -38,8 +47,8 @@ export function Dialogs() {
           {m === "新增材料" && (
             <>
               <p>
-                仅输入演示资料。实时分析会将材料发送给
-                DeepSeek，确认后才写入本地记录。
+                仅输入虚构资料。实时分析会把标为“砚湖”的片段、发送人和项目材料摘录发送给
+                DeepSeek，模型只给建议，确认后才写入本地记录。
               </p>
               <p className="text-sm text-teal-700">
                 “填入模拟消息”使用预生成结果。想看模型现场判断，可点“试一条实时消息”后自行改写，或粘贴自己编的消息。
@@ -77,9 +86,51 @@ export function Dialogs() {
                 onChange={(e) => {
                   w.enter(e.target.value);
                   w.sampleMode(false);
+                  w.setAssign({});
                   w.fail("");
                 }}
               />
+              {(() => {
+                const parts = w.inputParts();
+                if (!parts.some((p) => p.group !== "current")) return null;
+                return (
+                  <div className="blocktext mt-2" data-testid="split-preview">
+                    <small className="block">
+                      这条消息可能涉及其他项目。只有标为“砚湖”的片段会交给模型，原文整体保留供追溯。
+                    </small>
+                    {parts.map((p, i) => (
+                      <label
+                        key={i}
+                        className="flex gap-2 items-center my-1 text-[13px]"
+                      >
+                        <select
+                          aria-label={"片段归属 " + (i + 1)}
+                          value={p.group}
+                          onChange={(e) =>
+                            w.setAssign({
+                              ...w.assign,
+                              [i]: e.target.value as typeof p.group,
+                            })
+                          }
+                        >
+                          <option value="current">砚湖</option>
+                          <option value="other">其他项目</option>
+                          <option value="unclear">归属不明</option>
+                        </select>
+                        <span
+                          className={
+                            p.group === "current"
+                              ? ""
+                              : "line-through text-slate-400"
+                          }
+                        >
+                          {p.text}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                );
+              })()}
               <small className="block mt-2" data-testid="analyze-mode">
                 {duplicate
                   ? "这条消息已在项目材料中，改写后才能再次分析。"
@@ -171,6 +222,7 @@ export function Dialogs() {
               <small>贺旭 · 微信 17:33　已从砚湖待办中分离</small>
             </>
           )}
+          {m === "微信预览" && <PreviewRisks />}
           {m === "微信预览" && (
             <textarea
               className="field"
@@ -180,41 +232,45 @@ export function Dialogs() {
               value={format(w.data.drafts[w.target])}
             />
           )}
-          {(m === "采用新稿" || m === "替换业主草稿") && (
+          {m === "采用新稿" && <RewriteChoice close={close} />}
+          {m === "替换业主草稿" && (
             <>
-              <small>当前草稿</small>
-              <p>{format(w.data.drafts[m === "采用新稿" ? w.target : 0])}</p>
-              <small>
-                {m === "采用新稿" ? "DeepSeek 精简建议" : "根据最新选择生成"}
-              </small>
+              <small>当前草稿（{w.draftStatus()}）</small>
+              <p className="whitespace-pre-line">{format(w.data.drafts[0])}</p>
+              <small>根据最新选择生成</small>
               <p className="whitespace-pre-line">
-                {m === "采用新稿"
-                  ? w.replacement
-                  : format(draft(...w.data.choices))}
+                {format(draft(...w.data.choices))}
               </p>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  if (m === "替换业主草稿") w.compose(0);
-                  close();
-                }}
-              >
+              <Button variant="ghost" onClick={w.keepOld}>
                 保留原稿
               </Button>
-              <Button
-                onClick={() => {
-                  if (m === "采用新稿") {
-                    w.remember(w.data.drafts[w.target]);
-                    w.updateDraft([w.replacement]);
-                  } else {
-                    w.updateDraft(draft(...w.data.choices), 0);
-                    w.compose(0);
-                  }
-                  close();
-                }}
-              >
-                采用新稿
-              </Button>
+              <Button onClick={w.applyChoices}>采用新稿</Button>
+            </>
+          )}
+          {m === "草稿冲突" && w.pending && (
+            <>
+              <p>
+                新消息带来的回复建议会影响已有草稿。请选择处理方式，其他已勾选的更新照常保存。
+              </p>
+              <small>现有草稿</small>
+              <p className="whitespace-pre-line">
+                {format(w.data.drafts[w.pending.source.who === "贺旭" ? 1 : 0])}
+              </p>
+              <small>新建议</small>
+              <p className="whitespace-pre-line">
+                {w.pending.changes.find((c) => c.field === "沟通草稿")?.value}
+              </p>
+              <div className="flex gap-2 flex-wrap">
+                <Button variant="ghost" onClick={() => w.accept("keep")}>
+                  保留现稿
+                </Button>
+                <Button variant="outline" onClick={() => w.accept("append")}>
+                  追加到现稿末尾
+                </Button>
+                <Button onClick={() => w.accept("replace")}>
+                  替换为新建议
+                </Button>
+              </div>
             </>
           )}
           {w.error && <p className="warn">{w.error}</p>}
@@ -233,5 +289,80 @@ export function Dialogs() {
         </D.Content>
       </D.Portal>
     </D.Root>
+  );
+}
+
+/** 预览首行显示收件人和未解决风险（R05） */
+function PreviewRisks() {
+  const w = useDesk();
+  const hits = riskHits(format(w.data.drafts[w.target]), w.target);
+  const block = [
+    ...new Set(hits.filter((h) => h.level === "block").map((h) => h.message)),
+  ];
+  const review = [
+    ...new Set(hits.filter((h) => h.level === "review").map((h) => h.message)),
+  ];
+  return (
+    <div className="mb-2" data-testid="preview-risks">
+      <small className="block">
+        收件人：{people[w.target]} ·{" "}
+        {block.length
+          ? "未解决风险 " + block.length + " 项，应用内复制已停用"
+          : "未发现阻止复制的风险"}
+      </small>
+      {block.map((x) => (
+        <p key={x} className="warn" data-level="block">
+          {x}
+        </p>
+      ))}
+      {review.map((x) => (
+        <p key={x} className="warn review">
+          {x}
+        </p>
+      ))}
+    </div>
+  );
+}
+/** AI 精简候选：先检查风险和必留要点，含阻止项时不能一键替换（R05、R06） */
+function RewriteChoice({ close }: { close: () => void }) {
+  const w = useDesk();
+  const before = format(w.data.drafts[w.target]);
+  const hits = riskHits(w.replacement, w.target).filter(
+    (h) => h.level === "block",
+  );
+  const missing = missingPoints(before, w.replacement, w.target);
+  return (
+    <>
+      <small>当前草稿</small>
+      <p className="whitespace-pre-line">{before}</p>
+      <small>DeepSeek 精简建议</small>
+      <p className="whitespace-pre-line">{w.replacement}</p>
+      {hits.map((h) => (
+        <p key={h.message + h.clause} className="warn" data-level="block">
+          {h.message}：“{h.clause}”
+        </p>
+      ))}
+      {missing.map((x) => (
+        <p key={x} className="warn review">
+          精简后缺少要点：{x}
+        </p>
+      ))}
+      {w.replacement.trim() === before.trim() && (
+        <small className="block">模型没有改动正文。</small>
+      )}
+      <Button variant="ghost" onClick={close}>
+        保留原稿
+      </Button>
+      <Button
+        disabled={!!hits.length}
+        onClick={() => {
+          w.remember(w.data.drafts[w.target]);
+          w.updateDraft([w.replacement]);
+          close();
+        }}
+      >
+        {hits.length ? "含风险，不能替换" : "采用新稿"}
+      </Button>
+    </>
   );
 }

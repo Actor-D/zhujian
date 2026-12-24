@@ -15,7 +15,16 @@ import {
 import { useDesk } from "./workspace";
 import { Lake, Rov } from "./art";
 import { Button } from "./ui/button";
-import { tasks, tabs, format, riskHits, people } from "@/lib/project";
+import {
+  tasks,
+  tabs,
+  format,
+  riskHits,
+  risks,
+  people,
+  fields,
+  initialDrafts,
+} from "@/lib/project";
 export function Tabs({
   labels,
   value,
@@ -44,6 +53,37 @@ function Tick({ i }: { i: number }) {
       checked={data.done.includes(i)}
       onChange={() => toggle(i)}
     />
+  );
+}
+/** 主任务进度（U02）：看原话 → 定口径 → 复制清单 */
+export function Steps() {
+  const w = useDesk(),
+    { data } = w;
+  const copiedNow =
+    w.copied?.target === 0 && w.copied.text === format(data.drafts[0]);
+  const at = copiedNow ? 3 : data.reviewed ? 2 : w.page === 1 ? w.step : 0;
+  return (
+    <ol
+      className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] mt-2"
+      aria-label="主任务进度"
+    >
+      {["看原话", "定口径", "复制清单"].map((x, i) => (
+        <li
+          key={x}
+          aria-current={i === at ? "step" : undefined}
+          className={
+            i < at
+              ? "text-teal-700"
+              : i === at
+                ? "font-bold text-slate-900"
+                : "text-slate-400"
+          }
+        >
+          {i < at ? "✓ " : i + 1 + ". "}
+          {x}
+        </li>
+      ))}
+    </ol>
   );
 }
 export function Overview() {
@@ -80,9 +120,10 @@ export function Overview() {
           <small className="flex items-center gap-2">
             <Clock3 size={17} />
             {first === 0
-              ? "12 月 23 日下午"
+              ? "12 月 23 日下午前 · 交给业主邱主任"
               : items[first]?.day || "查看完成记录"}
           </small>
+          {first === 0 && <Steps />}
         </div>
         <Button
           onClick={() => {
@@ -98,6 +139,9 @@ export function Overview() {
           {first === 0 ? (data.ready ? "继续编辑" : "核对并起草") : "查看任务"}
           <ArrowRight />
         </Button>
+        {first === 0 && !data.reviewed && (
+          <small className="priority-hint">先核对：旧照怎么拿、清理写不写</small>
+        )}
       </div>
       <div className="section-title">
         <h2>跟进事项</h2>
@@ -250,6 +294,13 @@ export function Review() {
                 s.text
               )}
             </p>
+            {s.excluded && (
+              <small className="block mt-1">
+                原文保留供追溯。问答、草稿和任务只使用：“{s.scoped}”。已排除：
+                <span className="line-through">{s.excluded}</span>
+              </small>
+            )}
+            {s.status && <small className="block mt-1">{s.status}</small>}
           </div>
         </button>
       ))}
@@ -337,14 +388,79 @@ export function Card() {
           <Button onClick={w.add}>新增材料</Button>
         </div>
       ) : (
+        <PendingView />
+      )}
+    </>
+  );
+}
+/** 变更预览（C01–C03）：先说明来源、数量和不会改变的内容，再逐项选择 */
+function PendingView() {
+  const w = useDesk(),
+    { data, checked } = w,
+    pending = w.pending!;
+  const s = pending.source,
+    idx = s.who === "贺旭" ? 1 : 0;
+  const selected = pending.changes.filter((_, i) => checked.includes(i));
+  const fieldsChanged = new Set(selected.map((c) => c.field));
+  const unchanged = fields
+    .filter((f) => f !== "沟通草稿" && !fieldsChanged.has(f))
+    .map((f) =>
+      f === "业主需求" && s.who !== "邱主任"
+        ? "业主需求（" + s.who + "不能代表业主）"
+        : f,
+    );
+  const draftNames = ["业主清单", "贺工回复", "研发询问"];
+  const untouchedDrafts = draftNames.filter(
+    (_, k) => !(fieldsChanged.has("沟通草稿") && k === idx),
+  );
+  const reopen =
+    s.who === "贺旭" &&
+    data.done.includes(2) &&
+    selected.some(
+      (c) =>
+        c.field === "跟进任务" && /检查费|核算|估价|报价|费用/.test(c.value),
+    );
+  const overwrite =
+    fieldsChanged.has("沟通草稿") &&
+    format(data.drafts[idx]) !== format(initialDrafts[idx]);
+  const editedSince =
+    format(data.drafts[idx]) !== format(pending.base[idx] ?? []);
+  return (
+    <>
+      <div className="quote">
+        <small>
+          {pending.demo ? "模拟新增消息" : "新增材料"}　 |　{s.who} · {s.at}
+        </small>
+        <p>“{s.scoped ?? s.text}”</p>
+        {s.excluded && (
+          <small className="block mt-2" data-testid="excluded">
+            已排除，未交给模型：
+            <span className="line-through">{s.excluded}</span>
+          </small>
+        )}
+      </div>
+      <div className="blocktext mb-4" data-testid="change-summary">
+        <p>
+          共 {pending.changes.length} 项建议，当前勾选 {checked.length} 项。
+          {!!pending.filtered?.length &&
+            "另有 " + pending.filtered.length + " 项未通过校验。"}
+        </p>
+        <small className="block">
+          不会改变：{[...unchanged, ...untouchedDrafts].join("、")}
+        </small>
+        {reopen && (
+          <p className="warn">将重新打开已完成的任务「{tasks[2].title}」。</p>
+        )}
+        {overwrite && (
+          <p className="warn">
+            将影响已有的{draftNames[idx]}
+            {editedSince ? "（分析后你又修改过）" : ""}
+            ，确认时可选择保留、追加或替换。
+          </p>
+        )}
+      </div>
+      {pending.changes.length > 0 && (
         <>
-          <div className="quote">
-            <small>
-              {pending.demo ? "模拟新增消息" : "新增材料"}　 |　
-              {pending.source.who} · {pending.source.at}
-            </small>
-            <p>“{pending.source.text}”</p>
-          </div>
           <h2 className="mb-4">选择要更新的内容</h2>
           <div className="diff head">
             <span>事项</span>
@@ -352,29 +468,36 @@ export function Card() {
             <span />
             <span>建议更新</span>
           </div>
-          {pending.changes.map((c, i) => (
-            <div
-              key={i}
-              className={"diff " + (checked.includes(i) ? "selected" : "")}
-            >
-              <label className="flex gap-2 items-center">
-                <input
-                  type="checkbox"
-                  checked={checked.includes(i)}
-                  onChange={() =>
-                    w.check(
-                      checked.includes(i)
-                        ? checked.filter((x) => x !== i)
-                        : [...checked, i],
-                    )
-                  }
-                />
-                {c.field}
-              </label>
-              <span>
-                {c.field === "沟通草稿" ? "保留原稿" : data.values[c.field]}
-              </span>
-              <ArrowRight size={17} />
+        </>
+      )}
+      {pending.changes.map((c, i) => {
+        const blocked =
+          c.field === "沟通草稿" ? risks(c.value, idx) : ([] as string[]);
+        return (
+          <div
+            key={i}
+            className={"diff " + (checked.includes(i) ? "selected" : "")}
+          >
+            <label className="flex gap-2 items-center">
+              <input
+                type="checkbox"
+                checked={checked.includes(i)}
+                disabled={!!blocked.length && !checked.includes(i)}
+                onChange={() =>
+                  w.check(
+                    checked.includes(i)
+                      ? checked.filter((x) => x !== i)
+                      : [...checked, i],
+                  )
+                }
+              />
+              {c.field}
+            </label>
+            <span>
+              {c.field === "沟通草稿" ? "保留原稿" : data.values[c.field]}
+            </span>
+            <ArrowRight size={17} />
+            <div>
               <textarea
                 rows={1}
                 aria-label={"编辑" + c.field}
@@ -389,31 +512,59 @@ export function Card() {
                   })
                 }
               />
+              <small className="block text-slate-500">依据“{c.quote}”</small>
+              {blocked.map((x) => (
+                <p key={x} className="warn">
+                  {x}
+                </p>
+              ))}
             </div>
-          ))}
-          {!pending.changes.length && <p>{pending.answer}</p>}
-          <small className="flex items-center gap-2 mt-4">
-            <Info size={16} />
-            建议可编辑，未选中的内容保持不变。
-          </small>
-          <div className="foot">
-            <span>已选 {checked.length} 项</span>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                w.enter(pending.source.text);
-                w.preview(null);
-                w.showDiff(false);
-              }}
-            >
-              取消
-            </Button>
-            <Button onClick={w.accept}>
-              {checked.length ? "确认更新" : "仅保存材料"}
-            </Button>
           </div>
-        </>
+        );
+      })}
+      {!pending.changes.length && (
+        <p data-testid="no-change">
+          {pending.filtered?.length
+            ? "模型提出的建议都未通过校验，项目记录不会变化。"
+            : "模型认为这条消息没有需要更新的字段。"}
+          {pending.answer}
+        </p>
       )}
+      {!!pending.filtered?.length && (
+        <div className="mt-4" data-testid="filtered">
+          <h3>未通过校验的建议</h3>
+          {pending.filtered.map((f, i) => (
+            <small key={i} className="block my-1">
+              {f.field}：{f.value} —— {f.reason}
+            </small>
+          ))}
+        </div>
+      )}
+      <small className="flex items-center gap-2 mt-4">
+        <Info size={16} />
+        建议可编辑，未选中的内容保持不变。确认前不会写入项目记录。
+      </small>
+      <div className="foot flex-wrap">
+        <span>已选 {checked.length} 项</span>
+        <Button variant="ghost" onClick={w.backToEdit}>
+          返回修改
+        </Button>
+        <Button variant="ghost" onClick={w.discard}>
+          放弃本批
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => {
+            w.check([]);
+            w.acceptNone();
+          }}
+        >
+          仅保存材料
+        </Button>
+        <Button disabled={!checked.length} onClick={() => w.accept()}>
+          确认所选更新
+        </Button>
+      </div>
     </>
   );
 }
@@ -523,15 +674,20 @@ export function Draft() {
     parts = w.data.drafts[w.target],
     text = format(parts);
   const hits = riskHits(text, w.target);
-  const warnings = [...new Set(hits.map((h) => h.message))];
+  const blocks = hits.filter((h) => h.level === "block"),
+    reviews = hits.filter((h) => h.level === "review");
+  const warnings = [...new Set(blocks.map((h) => h.message))];
+  const notes = [...new Set(reviews.map((h) => h.message))];
+  const empty = parts.findIndex((p) => !p.trim());
+  const copiedHere = w.copied?.target === w.target ? w.copied : null;
   const editable = useRef<HTMLDivElement>(null);
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      w.notify("已复制，尚未发送");
+      w.setCopied({ target: w.target, text });
     } catch {
       w.popup("微信预览");
-      w.notify("请全选并手动复制");
+      w.notify("剪贴板不可用，请在预览中全选并手动复制");
     }
   }
   return (
@@ -558,6 +714,24 @@ export function Draft() {
         </select>
         <b className="ml-auto">{w.target === 2 ? "内部沟通" : "微信草稿"}</b>
       </div>
+      {w.target === 0 && (
+        <p className="text-[13px] mt-2" data-testid="draft-status">
+          草稿状态：{w.draftStatus()}
+          {w.draftStatus() === "默认稿，尚未核对" && (
+            <button className="link ml-2" onClick={() => w.jump("photos")}>
+              先核对
+            </button>
+          )}
+          {w.draftStatus() === "保留旧稿，与最新选择不同" && (
+            <button
+              className="link ml-2"
+              onClick={() => w.popup("替换业主草稿")}
+            >
+              查看与最新选择的差异
+            </button>
+          )}
+        </p>
+      )}
       <div className="tools">
         <button
           onClick={() => editable.current?.querySelector("textarea")?.focus()}
@@ -574,8 +748,12 @@ export function Draft() {
           <Undo2 size={16} />
           撤销更改
         </button>
-        <button disabled={!!w.busy || !text.trim()} onClick={w.rewrite}>
-          {w.busy === "rewrite" ? "精简中…" : "AI 精简"}
+        <button
+          disabled={!!w.busy || !text.trim()}
+          onClick={w.rewrite}
+          title="会把当前草稿发送给 DeepSeek 精简，结果需你确认后才替换"
+        >
+          {w.busy === "rewrite" ? "精简中…" : "AI 精简（发送至 DeepSeek）"}
         </button>
       </div>
       <div className="paper" ref={editable}>
@@ -602,27 +780,60 @@ export function Draft() {
           </div>
         ))}
       </div>
-      {warnings.map((x) => (
-        <p key={x} className="warn">
+      {[
+        ...warnings.map((x) => [x, blocks] as const),
+        ...notes.map((x) => [x, reviews] as const),
+      ].map(([x, list]) => (
+        <p
+          key={x}
+          className={list === blocks ? "warn" : "warn review"}
+          data-level={list === blocks ? "block" : "review"}
+        >
+          {list === blocks ? "需修改后才能复制：" : "请人工复核："}
           {x}
           <small className="block">
             问题句：
-            {hits
+            {list
               .filter((h) => h.message === x)
               .map((h) => "“" + h.clause + "”")
               .join(" ")}
           </small>
         </p>
       ))}
+      {empty >= 0 && (
+        <p className="warn">
+          第 {empty + 1} 段为空，请补写或删去整项后再复制。
+          <button
+            className="link ml-2"
+            onClick={() =>
+              editable.current?.querySelectorAll("textarea")[empty]?.focus()
+            }
+          >
+            定位
+          </button>
+        </p>
+      )}
+      {copiedHere && (
+        <p className="blocktext mt-3" role="status" data-testid="copied">
+          {copiedHere.text === text ? (
+            <>
+              已复制，尚未发送。发送后可到
+              <button className="link mx-1" onClick={() => w.go(3)}>
+                跟进中心
+              </button>
+              记录实际沟通，复制不会自动标记完成。
+            </>
+          ) : (
+            "复制后正文已修改，需要重新复制。"
+          )}
+        </p>
+      )}
       <div className="foot">
         <small>尚未发送</small>
         <Button variant="outline" onClick={() => w.popup("微信预览")}>
           预览
         </Button>
-        <Button
-          disabled={!!warnings.length || parts.some((p) => !p.trim())}
-          onClick={copy}
-        >
+        <Button disabled={!!warnings.length || empty >= 0} onClick={copy}>
           <Copy />
           复制{w.target === 2 ? "文字" : "微信"}
         </Button>

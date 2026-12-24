@@ -15,7 +15,17 @@ import { useEffect, useRef } from "react";
 import { useDesk } from "./workspace";
 import { Tabs, taskList } from "./views";
 import { Button } from "./ui/button";
-import { choiceDiff, riskHits, format, options } from "@/lib/project";
+import {
+  choiceDiff,
+  riskHits,
+  format,
+  options,
+  draft,
+  initialDrafts,
+  keyPoints,
+  missingPoints,
+  people,
+} from "@/lib/project";
 function Citation({ id, label }: { id: string; label?: string }) {
   const w = useDesk(),
     s = w.sources.find((s) => s.id === id);
@@ -46,13 +56,33 @@ function Insights() {
         </div>
         <div className="idea">
           <h3>{step ? "如何处理清理需求？" : "旧照片如何获取？"}</h3>
-          <button
-            className="link"
-            onClick={() => w.jump(step ? "clear" : "photos")}
-          >
-            {step ? "现场录音 · 02:42" : "邱主任 · 17:18"}
-            <ArrowUpRight />
-          </button>
+          <small className="block my-1" data-testid="why-check">
+            {step
+              ? "为什么核对：现场有人想“一次做完”，但邱主任要求检查和清理分开，水池演示也不能代表水库现场。"
+              : "为什么核对：林可 17:13 想先要旧照，邱主任 17:18 回复整套不能外发。两条立场不同，清单要按业主的决定写。"}
+          </small>
+          {(step
+            ? [
+                ["业主判断", "clear"],
+                ["演示条件", "pool"],
+              ]
+            : [
+                ["销售请求", "request"],
+                ["业主决定", "photos"],
+              ]
+          ).map(([role, id]) => {
+            const s = w.sources.find((x) => x.id === id)!;
+            return (
+              <div key={id} className="my-2 text-[13px]">
+                <span className="tag mr-1">{role}</span>
+                <button className="link" onClick={() => w.jump(id)}>
+                  {(s.tab === 1 ? "现场录音" : s.who) + " · " + s.at}
+                  <ArrowUpRight />
+                </button>
+                <p className="mt-1">“{s.text}”</p>
+              </div>
+            );
+          })}
         </div>
         <div className="blocktext">
           <b>
@@ -203,44 +233,86 @@ function Insights() {
       <p className="empty">请选择一项任务</p>
     );
   if (w.page === 4) {
-    const hits = riskHits(format(data.drafts[w.target]), w.target);
-    const issues = [...new Set(hits.map((h) => h.message))];
-    return issues.length ? (
+    const text = format(data.drafts[w.target]);
+    const hits = riskHits(text, w.target);
+    const group = (level: string) => {
+      const list = hits.filter((h) => h.level === level);
+      return [...new Set(list.map((h) => h.message))].map((m) => ({
+        m,
+        clauses: list.filter((h) => h.message === m).map((h) => h.clause),
+      }));
+    };
+    const blocks = group("block"),
+      reviews = group("review");
+    const template = format(
+      w.target === 0 ? draft(...data.choices) : initialDrafts[w.target],
+    );
+    const missing = missingPoints(template, text, w.target);
+    const points = keyPoints[w.target].filter((p) => p.test.test(template));
+    return (
       <>
-        <h3 className="mt-6">请先修正</h3>
-        {issues.map((i) => (
-          <p key={i} className="warn">
-            {i}
-            {hits
-              .filter((h) => h.message === i)
-              .map((h) => (
-                <small key={h.clause} className="block">
-                  “{h.clause}”
-                </small>
-              ))}
+        <small className="block mt-4" data-testid="check-target">
+          收件人：{people[w.target]}
+        </small>
+        {blocks.length > 0 && <h3 className="mt-3">请先修正</h3>}
+        {blocks.map(({ m, clauses }) => (
+          <p key={m} className="warn" data-level="block">
+            {m}
+            {clauses.map((c) => (
+              <small key={c} className="block">
+                “{c}”
+              </small>
+            ))}
           </p>
         ))}
-      </>
-    ) : (
-      <>
-        <h3 className="mt-6">
-          {w.target === 2 ? "内部草稿" : "3 项规则检查通过"}
-        </h3>
-        {(w.target === 2
-          ? ["请核对工具与现场条件"]
-          : ["未要求外发整套旧片", "未发现具体报价", "未发现清理保证"]
-        ).map((x, i) => (
-          <div className="checkline" key={x}>
-            <CheckCircle2 size={19} color="#087e70" />
-            <div>
-              <b>{x}</b>
-              <Citation
-                id={w.target === 2 ? "pool" : ["photos", "budget", "frame"][i]}
-              />
-            </div>
-          </div>
+        {reviews.length > 0 && <h3 className="mt-3">请人工复核</h3>}
+        {reviews.map(({ m, clauses }) => (
+          <p key={m} className="warn review">
+            {m}
+            {clauses.map((c) => (
+              <small key={c} className="block">
+                “{c}”
+              </small>
+            ))}
+          </p>
         ))}
-        <small>请在复制前人工复核收件人和内容。</small>
+        {!blocks.length && (
+          <>
+            <h3 className="mt-6">
+              {w.target === 2 ? "内部草稿" : "3 项规则检查通过"}
+            </h3>
+            {(w.target === 2
+              ? ["请核对工具与现场条件"]
+              : ["未要求外发整套旧片", "未发现具体报价", "未发现清理保证"]
+            ).map((x, i) => (
+              <div className="checkline" key={x}>
+                <CheckCircle2 size={19} color="#087e70" />
+                <div>
+                  <b>{x}</b>
+                  <Citation
+                    id={
+                      w.target === 2 ? "pool" : ["photos", "budget", "frame"][i]
+                    }
+                  />
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+        {points.length > 0 && (
+          <div className="mt-4" data-testid="key-points">
+            <h3>必留要点</h3>
+            {points.map((p) => (
+              <small key={p.label} className="block my-1">
+                {missing.includes(p.label) ? "⚠ 缺少：" : "✓ "}
+                {p.label}
+              </small>
+            ))}
+          </div>
+        )}
+        <small className="block mt-3">
+          规则只覆盖已知句式，请在复制前人工复核收件人和内容。
+        </small>
       </>
     );
   }
@@ -306,8 +378,8 @@ export function Assistant() {
         ) : (
           <>
             <small className="block mt-4">
-              DeepSeek ·
-              围绕砚湖项目提问，问答不会修改记录。请勿输入真实敏感资料。
+              提问会把问题、项目材料摘录和已保存的新增材料发送给
+              DeepSeek。问答不会修改记录，请只用虚构资料。不用模型也能完成清单主流程。
             </small>
             {w.answers.map((a, i) => (
               <div key={i}>
@@ -316,9 +388,22 @@ export function Assistant() {
                   {a.local ? "离线 · 预生成参考" : "DeepSeek · 实时回答"}
                 </small>
                 <p className="whitespace-pre-line">{a.answer}</p>
-                {a.refs.map((id) => (
-                  <Citation key={id} id={id} />
+                {a.points?.map((pt, k) => (
+                  <div key={k} className="my-2 text-[13px]" data-kind={pt.kind}>
+                    <span className="tag mr-1">{pt.kind}</span>
+                    {pt.text}
+                    {pt.kind === "待核" && (
+                      <small className="block">
+                        引用不足以支持这条结论，请回看原话。
+                      </small>
+                    )}
+                    {pt.refs.map((id) => (
+                      <Citation key={id} id={id} />
+                    ))}
+                  </div>
                 ))}
+                {!a.points?.length &&
+                  a.refs.map((id) => <Citation key={id} id={id} />)}
               </div>
             ))}
             {w.busy === "ask" && (
