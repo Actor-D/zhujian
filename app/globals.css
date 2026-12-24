@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@source not "../docs";
+:root {
+  --sea: #00776c;
+  --ink: #0d1c2a;
+  --line: #dfe6ea;
+  --muted: #526374;
+}
+body {
+  font:
+    15px/1.6 "PingFang SC",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  margin: 0;
+}
+button:not(:disabled),
+select,
+input[type="checkbox"],
+input[type="radio"] {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid #0daea1;
+  outline-offset: 3px;
+}
+input {
+  accent-color: var(--sea);
+}
+svg {
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+button {
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+button:disabled {
+  opacity: 0.48;
+}
