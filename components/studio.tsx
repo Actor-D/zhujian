@@ -1,0 +1,310 @@
+"use client";
+import { useEffect, useState } from "react";
+import {
+  ChevronLeft,
+  FolderOpen,
+  Files,
+  History,
+  Pencil,
+  Plus,
+  ArrowUpRight,
+} from "lucide-react";
+import { Button } from "./ui/button";
+import { Art } from "./art";
+import {
+  createProject,
+  checkpoint,
+  labels,
+  keys,
+  type Project,
+  type Card,
+} from "@/lib/portfolio";
+import { readProjects, writeProject } from "@/lib/project-store";
+
+export type Space = {
+  p: Project;
+  save: (p: Project) => Promise<Project>;
+  go: (s: string) => void;
+};
+const date = (s: string) =>
+  new Date(s).toLocaleString("zh-CN", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+export default function Studio({ demo }: { demo: () => void }) {
+  const [list, set] = useState<Project[]>([]),
+    [ready, loaded] = useState(false),
+    [error, fail] = useState(""),
+    [name, type] = useState(""),
+    [id, open] = useState(""),
+    [tab, go] = useState("项目卡"),
+    [saving, busy] = useState(false);
+  useEffect(() => {
+    readProjects()
+      .then((rows) => {
+        set(rows);
+        loaded(true);
+      })
+      .catch((e) => fail(e.message));
+  }, []);
+  const p = list.find((row) => row.id === id);
+  function select(id: string) {
+    open(id);
+    go("项目卡");
+    fail("");
+  }
+  async function save(row: Project) {
+    busy(true);
+    fail("");
+    try {
+      const saved = await writeProject(row);
+      set((prev) => [saved, ...prev.filter((r) => r.id !== row.id)]);
+      return saved;
+    } catch (e) {
+      fail((e as Error).message);
+      throw e;
+    } finally {
+      busy(false);
+    }
+  }
+  async function create(sample = false) {
+    const title = sample ? "砚湖水库 · 练习副本" : name.trim();
+    if (!title || saving) return;
+    const next = await save(createProject(title, sample)).catch(() => null);
+    if (next) {
+      type("");
+      select(next.id);
+    }
+  }
+  const tabs = ["项目卡", "版本记录"];
+  return (
+    <div className="studio">
+      <div className="studio-head">
+        <div className="brand">
+          <Art box={[26, 26, 58, 28]} />
+          潜航 AI
+        </div>
+        <button onClick={() => (p ? select("") : demo())}>
+          <ChevronLeft size={17} />
+          {p ? "我的项目" : "返回砚湖演示"}
+        </button>
+        <span className="ml-auto text-sm">
+          {saving ? "正在保存…" : "本机工作区"}
+        </span>
+      </div>
+      <div className="studio-body">
+        {error && (
+          <p role="alert" className="warn">
+            {error}
+          </p>
+        )}
+        {!p ? (
+          <>
+            <div className="studio-title">
+              <h1>我的项目</h1>
+              <small>记录只保存在当前浏览器。请使用虚构或脱敏材料。</small>
+            </div>
+            <form
+              className="studio-new"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void create();
+              }}
+            >
+              <input
+                aria-label="新项目名称"
+                maxLength={80}
+                placeholder="输入客户或项目名称"
+                value={name}
+                onChange={(e) => type(e.target.value)}
+              />
+              <Button disabled={!name.trim() || saving || !ready}>
+                <Plus size={17} />
+                创建项目
+              </Button>
+            </form>
+            <section className="studio-list">
+              {list.map((row) => (
+                <button key={row.id} onClick={() => select(row.id)}>
+                  <FolderOpen />
+                  <span>
+                    <b>{row.card.name}</b>
+                    <small>
+                      {row.card.stage || "阶段待定"} · {row.materials.length}{" "}
+                      份材料
+                    </small>
+                  </span>
+                  <small>{date(row.updated)}</small>
+                  <ArrowUpRight />
+                </button>
+              ))}
+              <button onClick={demo}>
+                <History />
+                <span>
+                  <b>砚湖水库</b>
+                  <small>内置演示 · 跟随教程核对原话、起草清单</small>
+                </span>
+                <ArrowUpRight />
+              </button>
+              <button disabled={!ready || saving} onClick={() => create(true)}>
+                <Files />
+                <span>
+                  <b>用砚湖材料创建练习副本</b>
+                  <small>从原始记录开始，独立保存，不改动演示案例</small>
+                </span>
+                <Plus />
+              </button>
+            </section>
+          </>
+        ) : (
+          <>
+            <div className="studio-title">
+              <h1>{p.card.name}</h1>
+              <small>
+                {p.materials.length} 份材料 · 最近更新 {date(p.updated)}
+              </small>
+            </div>
+            <div className="studio-tabs">
+              {tabs.map((t) => (
+                <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+            <section key={p.id} className="studio-sheet">
+              {tab === "项目卡" && <ProjectCard p={p} save={save} go={go} />}
+              {tab === "版本记录" && (
+                <>
+                  <h2>项目卡与任务快照</h2>
+                  <p>
+                    保留最近 30 次改动前的状态。恢复不会删除材料或覆盖草稿。
+                  </p>
+                  {!p.history.length && (
+                    <small>保存项目修改后，旧版本会出现在这里。</small>
+                  )}
+                  {p.history.map((h, i) => (
+                    <details key={i + h.time}>
+                      <summary>
+                        {date(h.time)} · {h.reason}前 · {h.state.card.name}
+                      </summary>
+                      <CardValues card={h.state.card} />
+                      {h.state.tasks.map((t, j) => (
+                        <p key={j}>
+                          {t.done ? "已完成" : "待办"} · {t.title}
+                        </p>
+                      ))}
+                      <Button
+                        disabled={saving}
+                        onClick={() => {
+                          if (confirm("恢复此版本的项目卡、已采纳分析和任务？"))
+                            save(
+                              checkpoint(
+                                p,
+                                {
+                                  ...h.state,
+                                  report: h.state.report,
+                                  pending: undefined,
+                                },
+                                "恢复版本",
+                              ),
+                            )
+                              .then(() => go("项目卡"))
+                              .catch(() => {});
+                        }}
+                      >
+                        恢复此版本
+                      </Button>
+                    </details>
+                  ))}
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+function CardValues({ card }: { card: Card }) {
+  return (
+    <dl>
+      {keys.map((k) => (
+        <div key={k}>
+          <dt>{labels[k]}</dt>
+          <dd>{card[k] || "尚未记录"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+function ProjectCard({ p, save }: Space) {
+  const [editing, edit] = useState(false),
+    [card, set] = useState(p.card);
+  if (!editing)
+    return (
+      <>
+        <div className="studio-row">
+          <h2>当前记录</h2>
+          <Button
+            variant="outline"
+            onClick={() => {
+              set(p.card);
+              edit(true);
+            }}
+          >
+            <Pencil size={16} />
+            编辑项目卡
+          </Button>
+        </div>
+        <CardValues card={p.card} />
+      </>
+    );
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const links = { ...p.links };
+        for (const k of keys) if (card[k] !== p.card[k]) delete links[k];
+        save(
+          checkpoint(
+            p,
+            {
+              card: { ...card, name: card.name.trim() },
+              links,
+              pending: undefined,
+            },
+            "编辑项目卡",
+          ),
+        )
+          .then(() => edit(false))
+          .catch(() => {});
+      }}
+    >
+      <h2>编辑项目卡</h2>
+      <p>
+        联系人每行一位，可写明角色和决策权限。保存后将清除基于旧记录的待采纳建议。
+      </p>
+      <div className="studio-pair">
+        {keys.map((k) => (
+          <label key={k}>
+            {labels[k]}
+            <textarea
+              maxLength={k === "name" ? 80 : 1200}
+              rows={["name", "client", "stage"].includes(k) ? 1 : 3}
+              value={card[k]}
+              onChange={(e) => set({ ...card, [k]: e.target.value })}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="studio-actions">
+        <Button disabled={!card.name.trim()}>保存项目卡</Button>
+        <Button type="button" variant="ghost" onClick={() => edit(false)}>
+          取消
+        </Button>
+      </div>
+    </form>
+  );
+}

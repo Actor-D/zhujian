@@ -1,4 +1,7 @@
 "use client";
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import "./studio.css";
 import {
   Layers,
   Calendar,
@@ -17,7 +20,21 @@ import { Assistant } from "@/components/assistant";
 import { Dialogs } from "@/components/dialogs";
 import { Button } from "@/components/ui/button";
 import { Art } from "@/components/art";
+const Studio = dynamic(() => import("@/components/studio"), {
+  loading: () => <p className="p-8">正在打开项目…</p>,
+});
 export default function Home() {
+  const [studio, open] = useState(false);
+  return (
+    <>
+      <div hidden={studio}>
+        <Demo projects={() => open(true)} />
+      </div>
+      {studio && <Studio demo={() => open(false)} />}
+    </>
+  );
+}
+function Demo({ projects }: { projects: () => void }) {
   const w = useWorkspace();
   const View = [Overview, Review, Card, Tasks, Draft][w.page];
   return (
@@ -61,6 +78,10 @@ export default function Home() {
           )}
           <hr />
           <small>当前项目</small>
+          <button title="新建项目" onClick={projects}>
+            <Plus />
+            <span>新建项目</span>
+          </button>
           <button title="砚湖水库" onClick={() => w.go(0)}>
             <i />
             <span>砚湖水库</span>
@@ -92,7 +113,7 @@ export default function Home() {
             >
               <Menu />
             </Button>
-            <button onClick={() => w.go(0)}>我的项目</button>
+            <button onClick={projects}>我的项目</button>
             <span className="breadcrumb"> /　CT-26114</span>
             <Button
               className="ml-auto"
