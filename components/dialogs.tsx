@@ -2,9 +2,18 @@ import * as D from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useDesk } from "./workspace";
 import { Button } from "./ui/button";
-import { example, format, draft, evidence } from "@/lib/project";
+import { example, liveExamples, format, draft, evidence } from "@/lib/project";
 export function Dialogs() {
   const w = useDesk(),
+    used = (e: { text: string; who: string }) =>
+      w.sources.some((s) => s.text === e.text.trim() && s.who === e.who),
+    current = liveExamples.findIndex((e) => e.text === w.input.trim()),
+    // 从当前示例之后开始轮换，跳过当前这条和已保存过的
+    nextExample = [
+      ...liveExamples.slice(current + 1),
+      ...liveExamples.slice(0, Math.max(current, 0)),
+    ].find((e) => !used(e)),
+    duplicate = !!w.input.trim() && used({ text: w.input, who: w.who }),
     m = w.modal,
     close = () => {
       w.popup("");
@@ -31,6 +40,9 @@ export function Dialogs() {
               <p>
                 仅输入演示资料。实时分析会将材料发送给
                 DeepSeek，确认后才写入本地记录。
+              </p>
+              <p className="text-sm text-teal-700">
+                “填入模拟消息”使用预生成结果。想看模型现场判断，可点“试一条实时消息”后自行改写，或粘贴自己编的消息。
               </p>
               <div className="flex gap-3 my-4">
                 <select
@@ -68,6 +80,13 @@ export function Dialogs() {
                   w.fail("");
                 }}
               />
+              <small className="block mt-2" data-testid="analyze-mode">
+                {duplicate
+                  ? "这条消息已在项目材料中，改写后才能再次分析。"
+                  : w.sample
+                    ? "模式：预生成示例，不调用模型"
+                    : "模式：DeepSeek 实时调用"}
+              </small>
               <div className="flex gap-3 justify-between flex-wrap mt-4">
                 <Button
                   variant="ghost"
@@ -83,7 +102,26 @@ export function Dialogs() {
                   填入模拟消息
                 </Button>
                 <Button
-                  disabled={!!w.busy || !w.input.trim()}
+                  variant="ghost"
+                  disabled={!!w.busy}
+                  onClick={() => {
+                    if (!nextExample) {
+                      w.fail(
+                        "实时示例都已保存在项目材料中。请改写后再分析，或查看已有记录。",
+                      );
+                      return;
+                    }
+                    w.enter(nextExample.text);
+                    w.sampleMode(false);
+                    w.author(nextExample.who);
+                    w.time("");
+                    w.fail("");
+                  }}
+                >
+                  {current >= 0 ? "换一条示例" : "试一条实时消息"}
+                </Button>
+                <Button
+                  disabled={!!w.busy || !w.input.trim() || duplicate}
                   onClick={w.analyze}
                 >
                   {w.busy
@@ -180,6 +218,18 @@ export function Dialogs() {
             </>
           )}
           {w.error && <p className="warn">{w.error}</p>}
+          {m === "新增材料" &&
+            (duplicate || /已在项目材料中|已保存在项目材料/.test(w.error)) && (
+              <button
+                className="link mt-2"
+                onClick={() => {
+                  w.go(2);
+                  w.showDiff(false);
+                }}
+              >
+                查看已有记录
+              </button>
+            )}
         </D.Content>
       </D.Portal>
     </D.Root>

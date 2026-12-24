@@ -180,18 +180,32 @@ export const options = [
 ];
 export function draft(photo = 0, clear = 0) {
   return [
-    "邱主任，您好！为方便周四交接班，麻烦您帮忙协调三件事。",
+    "邱主任，您好！为方便周四交接班分工，麻烦您帮忙协调三件事。资料按贵中心规定现场查阅，不用外发整套照片或图纸。",
     "备好历史照片",
     photo
-      ? "请确认接缝旧照及对应图页的可查阅范围，不用外发整套照片。"
-      : "请找出迎水面接缝旧照及对应图页，到访时现场查阅。",
+      ? "请先确认迎水面接缝旧照及对应图页能否查阅、在哪里查阅，我们收到回复后再约时间现场核对。"
+      : "请资料室找出迎水面这次要复看的几处接缝旧照，看看拍摄年份和有无点号。如有接缝布置图，只备标出这些点的几页，到访时现场核对。",
     "确认现场点位",
     clear
-      ? "请吕师傅协助指认需要复看的接缝，方便按点对照新旧影像。"
-      : "请吕师傅协助指认接缝和杂物位置，有水深记录也请备查。",
+      ? "请吕师傅或熟悉现场的同事协助指认需要复看的接缝，方便按点对照新旧影像。"
+      : "请吕师傅或熟悉现场的同事指认要复看的接缝，以及进水口拦污栅外侧杂物的大致位置。如有近期照片或水位、水深记录请一并备查，杂物是什么、缠在哪里先留待确认。",
     "协调对接人员",
-    "请确认运行班和资料室的对接人，到访时间另约。谢谢！",
+    "请确认运行班和资料室的对接人，到访时间另约。坝面检查拟按点整理新旧影像并附位置索引，方便以后查找对照。" +
+      (clear ? "" : "进水口先看清情况，再单独评估能否清理。") +
+      "您先回我哪些资料能找到、哪位同事方便对接就好，谢谢！",
   ];
+}
+/** 某一步换成另一选项时，成稿中逐句的增删 */
+export function choiceDiff(choices: number[], step: number) {
+  const other = choices.map((x, k) => (k === step ? 1 - x : x));
+  const split = (parts: string[]) =>
+    parts.flatMap((p) => p.split(/(?<=[。！？])/).filter(Boolean));
+  const now = split(draft(...choices)),
+    alt = split(draft(...other));
+  return {
+    added: now.filter((x) => !alt.includes(x)),
+    removed: alt.filter((x) => !now.includes(x)),
+  };
 }
 export const initialDrafts = [
   draft(),
@@ -225,6 +239,21 @@ export const original: Record<Field, string> = {
   沟通草稿: "保留原稿",
 };
 export const example = "清理先不做了，先把坝面检查的费用给我。";
+/** 可编辑的实时分析示例，不走预生成结果，依次轮换 */
+export const liveExamples = [
+  {
+    who: "邱主任",
+    text: "资料室周五上午有人在，可以过来看片子。吕师傅说进水口那团像是旧渔网，水深他回头查下记录。",
+  },
+  {
+    who: "吕师傅",
+    text: "我上周在拦污栅那边看了一眼，东西挂在外侧偏左，水浅的时候能看到一截绳子。",
+  },
+  {
+    who: "贺旭",
+    text: "维修框架那个清单我找到了，里面只有闸门和启闭机，没写坝面检查。",
+  },
+];
 export type Change = { field: Field; value: string; quote: string };
 export const exampleChanges: Change[] = [
   { field: "代理意向", value: "暂缓清理", quote: "清理先不做了" },
@@ -240,39 +269,89 @@ export const exampleChanges: Change[] = [
     quote: example,
   },
 ];
-export function risks(input: string, target: number) {
-  const t = input.normalize("NFKC").replace(/\s/g, "");
-  const found: string[] = [];
-  if (/望桐|王桐|南渡|号墩|CT-26110/i.test(t))
-    found.push("混入桥梁项目，请移除相关内容");
-  if (target === 2) return found;
-  if (/(?:16|十六)米|水深(?:为|约)?16m/i.test(t))
-    found.push("16 米未获确认，请改为水深待核");
+export type RiskHit = { message: string; clause: string };
+const NUM = "[一二两三四五六七八九十百千]+";
+const RISK = {
+  bridge: "混入桥梁项目，请移除相关内容",
+  depth: "16 米未获确认，请改为水深待核",
+  amount: "费用未经核定，请移除具体金额",
+  scope: "清理范围尚未确认，请勿写成已包含清理",
+  promise: "清理能力或承接范围未确认，请改成单独评估",
+  photos: "整套旧片不能外发，请安排现场查阅",
+};
+function isAmount(c: string) {
+  const t = c.replace(/千万(?=[别不要记注])/g, "");
+  return (
+    /\d[\d,.]*(?:万|元|块)|[¥￥]\d|人民币/.test(t) ||
+    new RegExp(NUM + "(?:万|元|块钱)").test(t) ||
+    new RegExp(
+      "[一二两三四五六七八九]*[十百千][一二两三四五六七八九十百千]*块",
+    ).test(t) ||
+    (new RegExp(NUM + "块").test(t) &&
+      /费用|报价|预算|价格|价钱|收费|多少钱|成本|大概|左右|差不多/.test(t))
+  );
+}
+/** 按分句判断清理相关表述：询问、否定放行，评估在无强保证词时放行 */
+function cleaningRisk(c: string): string | null {
   if (
-    /(?:\d[\d,.]*|[一二三四五六七八九十百千]+)(?:万元?|元|块)|[¥￥]\d|人民币/.test(
+    /[？?]$/.test(c) ||
+    /吗|是否|能否|可否|能不能|可不可以|有没有|请确认|麻烦确认|请问/.test(c)
+  )
+    return null;
+  if (
+    /不(?:包括|包含|含|涵盖|保证|承诺|确保|负责)|不能保证|无法|暂不|并非|未包括|没有包括/.test(
+      c,
+    )
+  )
+    return null;
+  const strong = /保证|确保|承诺|一定|肯定|必定/.test(c);
+  if (!strong && /评估|待核|待确认|再定|看情况|研究/.test(c)) return null;
+  const t = c.replace(/看清|清楚|清晰|清单|清点|澄清/g, "");
+  if (
+    /(?:包括|包含|含有?|涵盖|纳入|附带|顺带|连同)[^，。]{0,8}(?:清理|清除|清走|打捞|捞)/.test(
       t,
     )
   )
-    found.push("费用未经核定，请移除具体金额");
+    return RISK.scope;
   if (
-    /(确保|保证|包|一定|肯定|能够|可以|必定|承诺)[^，。？！]{0,10}(清|捞|移除)|清理干净|已经承接|已按维修框架|已签约/.test(
-      t.replace(
-        /(?:不|未|不能|无法|暂不)(?:保证|承诺|确保)[^，。；]{0,12}/g,
-        "",
-      ),
+    /(?:确保|保证|包(?![括含])|一定|肯定|能够|可以|必定|承诺|负责)[^，。]{0,10}(?:清|捞|移除)|清理干净|清干净|已经承接|已按维修框架|已签约/.test(
+      t,
     )
   )
-    found.push("清理能力或承接范围未确认，请改成单独评估");
-  if (
-    /(整套|全部|全套|所有).{0,10}(发|传|寄|拷|带走)|(发|传|寄|拷).{0,10}(整套|全部|全套|所有)/.test(
-      t.replace(
-        /(?:不能|不用|无需|不必|请勿|不可|禁止|不允许|不准)(?:往外|外|转|上)?[发传寄拷]/g,
-        "",
-      ),
+    return RISK.promise;
+  return null;
+}
+export function riskHits(input: string, target: number): RiskHit[] {
+  const clauses =
+    input
+      .normalize("NFKC")
+      .replace(/[ \t]/g, "")
+      .match(/[^，,。；;！!？?\n]+[，,。；;！!？?\n]?/g) ?? [];
+  const hits: RiskHit[] = [];
+  for (const raw of clauses) {
+    const c = raw.replace(/\s/g, "");
+    const clause = c.replace(/[，,；;]$/, "");
+    const add = (message: string) => hits.push({ message, clause });
+    if (/望桐|王桐|南渡|号墩|CT-26110/i.test(c)) add(RISK.bridge);
+    if (target === 2) continue;
+    if (/(?:16|十六)米|水深(?:为|约)?16m/i.test(c)) add(RISK.depth);
+    if (isAmount(c)) add(RISK.amount);
+    const clean = cleaningRisk(c);
+    if (clean) add(clean);
+    if (
+      /(整套|全部|全套|所有).{0,10}(发|传|寄|拷|带走)|(发|传|寄|拷).{0,10}(整套|全部|全套|所有)/.test(
+        c.replace(
+          /(?:不能|不用|无需|不必|请勿|不可|禁止|不允许|不准|别|不要)(?:往外|外|转|上)?[发传寄拷]/g,
+          "",
+        ),
+      )
     )
-  )
-    found.push("整套旧片不能外发，请安排现场查阅");
-  return found;
+      add(RISK.photos);
+  }
+  return hits;
+}
+export function risks(input: string, target: number) {
+  return [...new Set(riskHits(input, target).map((h) => h.message))];
 }
 export function separateProjects(text: string) {
   const sections = text.split(

@@ -15,7 +15,7 @@ import {
 import { useDesk } from "./workspace";
 import { Lake, Rov } from "./art";
 import { Button } from "./ui/button";
-import { tasks, tabs, format, risks, people } from "@/lib/project";
+import { tasks, tabs, format, riskHits, people } from "@/lib/project";
 export function Tabs({
   labels,
   value,
@@ -324,6 +324,11 @@ export function Card() {
           ) : (
             <small>暂无变更 · 新增材料后可逐项核对</small>
           )}
+          {data.history.length > 0 && !pending && (
+            <Button variant="outline" className="mt-4" onClick={w.add}>
+              用自己写的消息再试一次
+            </Button>
+          )}
         </>
       ) : !pending ? (
         <div className="empty">
@@ -517,7 +522,8 @@ export function Draft() {
   const w = useDesk(),
     parts = w.data.drafts[w.target],
     text = format(parts);
-  const warnings = risks(text, w.target);
+  const hits = riskHits(text, w.target);
+  const warnings = [...new Set(hits.map((h) => h.message))];
   const editable = useRef<HTMLDivElement>(null);
   async function copy() {
     try {
@@ -599,6 +605,13 @@ export function Draft() {
       {warnings.map((x) => (
         <p key={x} className="warn">
           {x}
+          <small className="block">
+            问题句：
+            {hits
+              .filter((h) => h.message === x)
+              .map((h) => "“" + h.clause + "”")
+              .join(" ")}
+          </small>
         </p>
       ))}
       <div className="foot">

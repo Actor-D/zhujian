@@ -15,7 +15,7 @@ import { useEffect, useRef } from "react";
 import { useDesk } from "./workspace";
 import { Tabs, taskList } from "./views";
 import { Button } from "./ui/button";
-import { draft, risks, format, options } from "@/lib/project";
+import { choiceDiff, riskHits, format, options } from "@/lib/project";
 function Citation({ id, label }: { id: string; label?: string }) {
   const w = useDesk(),
     s = w.sources.find((s) => s.id === id);
@@ -76,11 +76,43 @@ function Insights() {
             </label>
           ))}
         </div>
-        <div className="blocktext">
-          <small>将写入清单</small>
-          <p>{draft(...data.choices)[step ? 4 : 2]}</p>
+        <div className="blocktext" data-testid="choice-preview">
+          {(() => {
+            const d = choiceDiff(data.choices, step);
+            return (
+              <>
+                <small>将写入清单</small>
+                {d.added.map((x) => (
+                  <p
+                    key={x}
+                    className="text-[13px] leading-snug my-1 text-teal-800"
+                  >
+                    + {x}
+                  </p>
+                ))}
+                {d.removed.length > 0 && (
+                  <>
+                    <small className="block mt-3">
+                      相比“{options[step][1 - data.choices[step]]}”，不再写入
+                    </small>
+                    {d.removed.map((x) => (
+                      <p
+                        key={x}
+                        className="text-[13px] leading-snug my-1 line-through text-slate-400"
+                      >
+                        − {x}
+                      </p>
+                    ))}
+                  </>
+                )}
+              </>
+            );
+          })()}
         </div>
-        <Button className="w-full" onClick={w.applyReview}>
+        <Button
+          className="w-full sticky bottom-0 z-10 shadow-[0_-12px_12px_-4px_white]"
+          onClick={w.applyReview}
+        >
           {step ? "采纳并起草" : "采纳，核对下一项"}
           <ArrowRight />
         </Button>
@@ -171,13 +203,21 @@ function Insights() {
       <p className="empty">请选择一项任务</p>
     );
   if (w.page === 4) {
-    const issues = risks(format(data.drafts[w.target]), w.target);
+    const hits = riskHits(format(data.drafts[w.target]), w.target);
+    const issues = [...new Set(hits.map((h) => h.message))];
     return issues.length ? (
       <>
         <h3 className="mt-6">请先修正</h3>
         {issues.map((i) => (
           <p key={i} className="warn">
             {i}
+            {hits
+              .filter((h) => h.message === i)
+              .map((h) => (
+                <small key={h.clause} className="block">
+                  “{h.clause}”
+                </small>
+              ))}
           </p>
         ))}
       </>
