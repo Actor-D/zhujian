@@ -10,7 +10,14 @@ export type Source = {
   tab: number;
   at: string;
   who: string;
+  /** 原始消息，用于追溯 */
   text: string;
+  /** 已确认属于本项目的片段，问答、草稿和任务只用这部分 */
+  scoped?: string;
+  /** 已排除的其他项目或归属不明片段 */
+  excluded?: string;
+  /** 采纳状态，例如“已采纳：跟进任务”或“仅保存材料” */
+  status?: string;
 };
 function group(tab: number, rows: string[][]): Source[] {
   return rows.map(([id, at, who, text]) => ({ id, tab, at, who, text }));
@@ -269,99 +276,14 @@ export const exampleChanges: Change[] = [
     quote: example,
   },
 ];
-export type RiskHit = { message: string; clause: string };
-const NUM = "[一二两三四五六七八九十百千]+";
-const RISK = {
-  bridge: "混入桥梁项目，请移除相关内容",
-  depth: "16 米未获确认，请改为水深待核",
-  amount: "费用未经核定，请移除具体金额",
-  scope: "清理范围尚未确认，请勿写成已包含清理",
-  promise: "清理能力或承接范围未确认，请改成单独评估",
-  photos: "整套旧片不能外发，请安排现场查阅",
-};
-function isAmount(c: string) {
-  const t = c.replace(/千万(?=[别不要记注])/g, "");
-  return (
-    /\d[\d,.]*(?:万|元|块)|[¥￥]\d|人民币/.test(t) ||
-    new RegExp(NUM + "(?:万|元|块钱)").test(t) ||
-    new RegExp(
-      "[一二两三四五六七八九]*[十百千][一二两三四五六七八九十百千]*块",
-    ).test(t) ||
-    (new RegExp(NUM + "块").test(t) &&
-      /费用|报价|预算|价格|价钱|收费|多少钱|成本|大概|左右|差不多/.test(t))
-  );
-}
-/** 按分句判断清理相关表述：询问、否定放行，评估在无强保证词时放行 */
-function cleaningRisk(c: string): string | null {
-  if (
-    /[？?]$/.test(c) ||
-    /吗|是否|能否|可否|能不能|可不可以|有没有|请确认|麻烦确认|请问/.test(c)
-  )
-    return null;
-  if (
-    /不(?:包括|包含|含|涵盖|保证|承诺|确保|负责)|不能保证|无法|暂不|并非|未包括|没有包括/.test(
-      c,
-    )
-  )
-    return null;
-  const strong = /保证|确保|承诺|一定|肯定|必定/.test(c);
-  if (!strong && /评估|待核|待确认|再定|看情况|研究/.test(c)) return null;
-  const t = c.replace(/看清|清楚|清晰|清单|清点|澄清/g, "");
-  if (
-    /(?:包括|包含|含有?|涵盖|纳入|附带|顺带|连同)[^，。]{0,8}(?:清理|清除|清走|打捞|捞)/.test(
-      t,
-    )
-  )
-    return RISK.scope;
-  if (
-    /(?:确保|保证|包(?![括含])|一定|肯定|能够|可以|必定|承诺|负责)[^，。]{0,10}(?:清|捞|移除)|清理干净|清干净|已经承接|已按维修框架|已签约/.test(
-      t,
-    )
-  )
-    return RISK.promise;
-  return null;
-}
-export function riskHits(input: string, target: number): RiskHit[] {
-  const clauses =
-    input
-      .normalize("NFKC")
-      .replace(/[ \t]/g, "")
-      .match(/[^，,。；;！!？?\n]+[，,。；;！!？?\n]?/g) ?? [];
-  const hits: RiskHit[] = [];
-  for (const raw of clauses) {
-    const c = raw.replace(/\s/g, "");
-    const clause = c.replace(/[，,；;]$/, "");
-    const add = (message: string) => hits.push({ message, clause });
-    if (/望桐|王桐|南渡|号墩|CT-26110/i.test(c)) add(RISK.bridge);
-    if (target === 2) continue;
-    if (/(?:16|十六)米|水深(?:为|约)?16m/i.test(c)) add(RISK.depth);
-    if (isAmount(c)) add(RISK.amount);
-    const clean = cleaningRisk(c);
-    if (clean) add(clean);
-    if (
-      /(整套|全部|全套|所有).{0,10}(发|传|寄|拷|带走)|(发|传|寄|拷).{0,10}(整套|全部|全套|所有)/.test(
-        c.replace(
-          /(?:不能|不用|无需|不必|请勿|不可|禁止|不允许|不准|别|不要)(?:往外|外|转|上)?[发传寄拷]/g,
-          "",
-        ),
-      )
-    )
-      add(RISK.photos);
-  }
-  return hits;
-}
-export function risks(input: string, target: number) {
-  return [...new Set(riskHits(input, target).map((h) => h.message))];
-}
-export function separateProjects(text: string) {
-  const sections = text.split(
-    /(?<=[。；！？\n])|(?=(?:还有|另外|顺便)(?:望桐|南渡|桥梁))/u,
-  );
-  const other: string[] = [],
-    current: string[] = [];
-  for (const part of sections) {
-    if (/望桐|王桐|号墩|南渡|CT-26110|桥梁/i.test(part)) other.push(part);
-    else current.push(part);
-  }
-  return { current: current.join("").trim(), other: other.join("").trim() };
-}
+export {
+  riskHits,
+  risks,
+  separateProjects,
+  splitProjects,
+  keyPoints,
+  missingPoints,
+  RISK,
+  type RiskHit,
+  type Group,
+} from "./rules.ts";

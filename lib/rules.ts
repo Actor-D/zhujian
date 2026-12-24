@@ -1,0 +1,251 @@
+/**
+ * 对外口径规则与项目拆分。
+ * 三种结果：block 阻止应用内一键复制；review 提醒人工复核；其余放行。
+ * 规则只覆盖已测试的句式，复制前仍需人工复核。
+ */
+export type RiskLevel = "block" | "review";
+export type RiskHit = {
+  message: string;
+  clause: string;
+  level: RiskLevel;
+  kind: string;
+};
+
+export const RISK = {
+  bridge: "混入桥梁项目，请移除相关内容",
+  depth: "水深未经核实，材料里只有未确认的 16 米，请改为待核",
+  amount: "费用未经核定，请移除具体金额",
+  pricing: "免费、优惠或收费条件未经核定，请删除",
+  scope: "清理范围尚未确认，请勿写成已包含清理",
+  promise: "清理能力或承接范围未确认，请改成单独评估",
+  photos: "整套旧片不能外发，请安排现场查阅",
+  agentInfo: "业主稿含代理内部估价或代理信息，请移除",
+  partial: "外发部分资料前，请先确认业主同意的可提供范围",
+  hearsay: "转述他人的决定，请核实原始来源后再写",
+  quote: "引语中含对外风险表述，若保留原引语请人工复核",
+} as const;
+
+const QUESTION =
+  /[？?]$|吗|是否|能否|可否|能不能|可不可以|有没有|请确认|麻烦确认|请问|核实|待核|待确认/;
+const FEE = /费用|报价|预算|价格|价钱|收费|多少钱|成本|费|价/;
+const NUM = "(?:\\d[\\d,.]*|[一二两三四五六七八九十百千万]+)";
+
+function isAmount(c: string) {
+  const t = c.replace(/千万(?=[别不要记注])/g, "");
+  if (/[¥￥]\d|人民币|美元/.test(t)) return true;
+  if (new RegExp(NUM + "(?:万元?|元|块钱)").test(t)) return true;
+  // “N块”只有在句末、左右、多等位置或同句有费用词时才算金额，避免“十块石头”“一块去”
+  if (new RegExp(NUM + "块(?:左右|上下|多|$|[,，。；;！!？?])").test(t))
+    return true;
+  if (FEE.test(t) && new RegExp(NUM + "块(?![石头砖板区域地方])").test(t))
+    return true;
+  if (
+    FEE.test(t) &&
+    /(?:\d{2,}[\d,.]*|[一二两三四五六七八九]?[十百千万][一二两三四五六七八九十百千]*)(?:左右|上下|多|的报价|的费用|$|[,，。；;！!？?])/.test(
+      t,
+    )
+  )
+    return true;
+  return false;
+}
+
+const DEPTH =
+  /(?:水深|深度|水位)[^，,。；;]{0,8}?\d+(?:\.\d+)?(?:[到至~-]\d+(?:\.\d+)?)?多?(?:米|m)|(?:水深|深度|水位)[^，,。；;]{0,8}?[一二两三四五六七八九十]+多?米|\d+(?:\.\d+)?多?米(?:深|水深)|(?:16|十六)(?:米|m)/i;
+
+function cleaningRisk(c: string): string | null {
+  if (QUESTION.test(c)) return null;
+  if (
+    /不(?:包括|包含|含|涵盖|保证|承诺|确保|负责|承担)|未(?:包括|包含|承诺|纳入)|没有(?:包括|包含|承诺)|不一定|不能保证|无法|没法|做不到|暂不|并非|并不/.test(
+      c,
+    )
+  )
+    return null;
+  const strong = /保证|确保|承诺|一定|肯定|必定/.test(c);
+  if (!strong && /评估|再定|看情况|研究/.test(c)) return null;
+  const t = c.replace(/看清|清楚|清晰|清单|清点|澄清/g, "");
+  if (
+    /(?:包括|包含|含有?|涵盖|纳入|附带|顺带|连同)[^，,。]{0,8}(?:清理|清除|清走|打捞|捞)|清理[^，,。]{0,6}(?:在|属于|纳入)[^，,。]{0,6}范围/.test(
+      t,
+    )
+  )
+    return RISK.scope;
+  if (
+    /(?:确保|保证|包(?![括含])|一定|肯定|能够|可以|必定|承诺|负责|承担|交付|包办|打包)[^，,。]{0,10}(?:清|捞|移除)|清理干净|清干净|已经承接|已按维修框架|已签约/.test(
+      t,
+    )
+  )
+    return RISK.promise;
+  return null;
+}
+
+const SEND = "发|传|寄|拷贝?|带走|给你|给您|提供|转交|交给";
+const NEG_SEND = new RegExp(
+  "(?:不能|不用|无需|不必|请勿|不可|禁止|不允许|不准|别|不要|不)(?:往外|外|转|上)?(?:" +
+    SEND +
+    ")",
+  "g",
+);
+
+function clauseHits(c: string, target: number): Omit<RiskHit, "clause">[] {
+  const out: Omit<RiskHit, "clause">[] = [];
+  const add = (kind: keyof typeof RISK, level: RiskLevel = "block") =>
+    out.push({ kind, level, message: RISK[kind] });
+  if (/望桐|王桐|南渡|号墩|桥墩|CT-26110/i.test(c)) add("bridge");
+  if (DEPTH.test(c) && !QUESTION.test(c)) add("depth");
+  if (target === 2) return out; // 内部询问允许带待核参数和费用
+  if (target === 0 && /估价|估算|贺工|贺旭|沅砺/.test(c)) add("agentInfo");
+  if (isAmount(c)) add("amount");
+  if (
+    /免费|不收费|不要钱|不收钱|白送|赠送|打包价|优惠价|折扣|打折/.test(c) &&
+    !QUESTION.test(c)
+  )
+    add("pricing");
+  const clean = cleaningRisk(c);
+  if (clean) add(clean === RISK.scope ? "scope" : "promise");
+  const sent = c.replace(NEG_SEND, "");
+  const full = new RegExp(
+    "(整套|全部|全套|所有)[^，,。]{0,10}(" +
+      SEND +
+      ")|(" +
+      SEND +
+      ")[^，,。]{0,10}(整套|全部|全套|所有)",
+  );
+  if (full.test(sent)) add("photos");
+  else if (
+    new RegExp(
+      "(" +
+        SEND +
+        ")[^，,。]{0,6}(?:\\d+|[一二两三四五六七八九十几]+)?(?:张|页)|(?:照片|旧片|片子|图纸)[^，,。]{0,6}(" +
+        SEND +
+        ")",
+    ).test(sent)
+  )
+    add("partial", "review");
+  if (
+    /(?:说|讲|表示|转告|反映|称)[^，,。]{0,10}(?:已经?)?(?:同意|确认|决定|批准|答应)/.test(
+      c,
+    )
+  )
+    add("hearsay", "review");
+  return out;
+}
+
+/** 拆成分句：标点、换行和“但、不过、只是、同时”等转折处都断开 */
+export function clauses(input: string) {
+  return (
+    input
+      .normalize("NFKC")
+      .replace(/[ \t]/g, "")
+      .replace(/(\d),(?=\d{3})/g, "$1‚") // 千分位逗号不断句
+      .match(/[^，,。；;！!？?\n]+[，,。；;！!？?\n]?/g) ?? []
+  )
+    .flatMap((c) => c.split(/(?=但是|但|不过|只是|同时|然而|可是)/))
+    .map((c) => c.replace(/\s/g, "").replace(/‚/g, ","))
+    .filter(Boolean);
+}
+
+export function riskHits(input: string, target: number): RiskHit[] {
+  const quotes: string[] = [];
+  const body = input
+    .normalize("NFKC")
+    .replace(/[“"「『]([^”"」』]+)[”"」』]/g, (_, q: string) => {
+      quotes.push(q);
+      return "Ⓠ";
+    });
+  const hits: RiskHit[] = [];
+  for (const c of clauses(body)) {
+    const clause = c.replace(/[，,；;]$/, "");
+    for (const h of clauseHits(c, target)) hits.push({ ...h, clause });
+  }
+  // 引语中的承诺不当作自己的承诺，降为人工复核
+  for (const q of quotes)
+    if (riskHits(q, target).some((h) => h.level === "block"))
+      hits.push({
+        kind: "quote",
+        level: "review",
+        message: RISK.quote,
+        clause: "“" + q + "”",
+      });
+  return hits;
+}
+
+/** 阻止复制的风险提示（去重） */
+export function risks(input: string, target: number) {
+  return [
+    ...new Set(
+      riskHits(input, target)
+        .filter((h) => h.level === "block")
+        .map((h) => h.message),
+    ),
+  ];
+}
+
+/** 每个收件人必须保留的要点（R06），精简或手改后缺失时提醒 */
+export const keyPoints: { label: string; test: RegExp }[][] = [
+  [
+    {
+      label: "旧照现场查阅、不外发整套",
+      test: /现场(?:查阅|核对)|不用外发|不外发|不能外发/,
+    },
+    { label: "清理先看清再评估", test: /评估|留待确认|待确认|暂缓/ },
+    { label: "到访时间另约", test: /另约|再约|另行/ },
+  ],
+  [
+    { label: "清理另行评估或暂缓", test: /评估|暂缓|再补|另行/ },
+    { label: "检查费用单独核算", test: /核算|检查/ },
+  ],
+  [{ label: "参数标明待核", test: /待核|核实|确认/ }],
+];
+export function missingPoints(before: string, after: string, target: number) {
+  return keyPoints[target]
+    .filter((p) => p.test.test(before) && !p.test.test(after))
+    .map((p) => p.label);
+}
+
+/* ---------- 项目拆分（E01） ---------- */
+export type Group = "current" | "other" | "unclear";
+const OTHER = /望桐|王桐|号墩|桥墩|南渡|CT-26110|桥梁/i;
+const HERE =
+  /砚湖|坝|进水口|拦污栅|接缝|资料室|旧片|片子|照片|水深|杂物|清理|检查|框架|邱主任|吕师傅|运行中心|CT-26114/i;
+const CONTINUE =
+  /^(?:也|再|那|这|它|顺便|然后|并且|而且|一起|同样)|那张|这张|那个表|表格/;
+
+export function splitProjects(text: string) {
+  const parts = (
+    text.match(/[^，,。；;！!？?\n]+[，,。；;！!？?\n]*/g) ?? []
+  ).flatMap((p) => p.split(/(?=(?:还有|另外|顺便)(?:望桐|南渡|桥梁))/u));
+  let prev: Group = "current";
+  return parts
+    .filter((p) => p.trim())
+    .map((p) => {
+      const other = OTHER.test(p),
+        here = HERE.test(p);
+      const group: Group =
+        other && here
+          ? "unclear"
+          : other
+            ? "other"
+            : here
+              ? "current"
+              : prev !== "current" || (CONTINUE.test(p) && prev !== "current")
+                ? "unclear"
+                : "current";
+      prev = other ? "other" : group;
+      return { text: p, group };
+    });
+}
+const join = (parts: { text: string }[]) =>
+  parts
+    .map((p) => p.text)
+    .join("")
+    .trim()
+    .replace(/[，,；;]$/, "");
+export function separateProjects(text: string) {
+  const parts = splitProjects(text);
+  return {
+    parts,
+    current: join(parts.filter((p) => p.group === "current")),
+    other: join(parts.filter((p) => p.group === "other")),
+    unclear: join(parts.filter((p) => p.group === "unclear")),
+  };
+}
