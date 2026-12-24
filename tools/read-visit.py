@@ -53,12 +53,26 @@ def extract(ext, source):
             raise ValueError("图片超过 2500 万像素，请缩小后再试")
         yield ocr(ImageOps.exif_transpose(img))
     else:
+        import av
+        import numpy as np
         from faster_whisper import WhisperModel
         model = pathlib.Path(".visit-env/models/tiny")
         if not (model / "model.bin").exists():
             raise ValueError("请先安装本地 Whisper 模型")
         recognizer = WhisperModel(str(model.resolve()), device="cpu", compute_type="int8", cpu_threads=4)
-        segments, _ = recognizer.transcribe(source, language="zh", beam_size=3, vad_filter=True)
+        # Decode in memory and bound the decoded duration, including compressed media.
+        frames = []
+        samples = 0
+        with av.open(source, mode="r", options={"protocol_whitelist": "pipe"}) as recording:
+            resampler = av.AudioResampler(format="flt", layout="mono", rate=16000)
+            for frame in recording.decode(audio=0):
+                for chunk in resampler.resample(frame):
+                    samples += chunk.samples
+                    if samples > 16000 * 60 * 20:
+                        raise ValueError("单段录音最多 20 分钟，请拆分后导入")
+                    frames.append(chunk.to_ndarray().flatten())
+            frames.extend(chunk.to_ndarray().flatten() for chunk in resampler.resample(None))
+        segments, _ = recognizer.transcribe(np.concatenate(frames), language="zh", beam_size=3, vad_filter=True)
         for s in segments:
             yield f"[{int(s.start)//60:02d}:{int(s.start)%60:02d}] {s.text.strip()}"
 
