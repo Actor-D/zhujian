@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { chapters } from "./guide.ts";
+import { callJSON } from "./deepseek.ts";
 
 const input = z.strictObject({
   mode: z.literal("help"),
@@ -17,7 +18,7 @@ const instructions =
   JSON.stringify(chapters);
 export async function helpAI(
   body: unknown,
-  settings: { DEEPSEEK_API_KEY?: string; DEEPSEEK_MODEL?: string },
+  settings: { DEEPSEEK_API_KEY?: string } & Record<string, string | undefined>,
   allow: () => boolean,
   reserve?: () => Promise<boolean>,
 ) {
@@ -28,28 +29,14 @@ export async function helpAI(
   try {
     if (!allow() || (reserve && !(await reserve())))
       return error("本次调用已达限额，请使用本地搜索。", 429);
-    const res = await fetch("https://api.deepseek.com/chat/completions", {
-      method: "POST",
-      signal: AbortSignal.timeout(30000),
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + settings.DEEPSEEK_API_KEY,
-      },
-      body: JSON.stringify({
-        model: settings.DEEPSEEK_MODEL || "deepseek-flash",
-        temperature: 0.1,
-        max_tokens: 550,
-        thinking: { type: "disabled" },
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: instructions },
-          { role: "user", content: parsed.data.question },
-        ],
+    const result = reply.parse(
+      await callJSON("help", settings, {
+        system: instructions,
+        user: parsed.data.question,
+        maxTokens: 550,
+        timeout: 30000,
       }),
-    });
-    if (!res.ok) throw Error();
-    const data = await res.json();
-    const result = reply.parse(JSON.parse(data.choices[0].message.content));
+    );
     const chapter = chapters.find((c) => c.label === result.chapter);
     if (
       !chapter ||

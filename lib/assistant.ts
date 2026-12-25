@@ -11,11 +11,12 @@ import { rewriteRequest, rewriteResult } from "./rewrite.ts";
 import { MAX_BODY_BYTES } from "./context.ts";
 import { helpAI } from "./help-ai.ts";
 import { visitAI } from "./visit-ai.ts";
+import { callJSON, ModelError } from "./deepseek.ts";
 type Settings = {
   DEEPSEEK_API_KEY?: string;
   DEEPSEEK_MODEL?: string;
   AI_DAILY_LIMIT?: string;
-};
+} & Record<string, string | undefined>;
 const added = z.object({
   id: z.string().regex(/^added-\d+$/),
   at: z.string().max(30),
@@ -35,6 +36,8 @@ const request = z.object({
 });
 const response = z.object({
   answer: z.string().trim().min(1).max(2000),
+  // 问答专用：问题与砚湖无关时为 off
+  scope: z.enum(["in", "off"]).catch("in").default("in"),
   refs: z.array(z.string()).default([]),
   // 结论要点格式不对时只丢弃要点，不让整条回答失败；纯文本要点按“推断”处理，再经引用校验
   points: z
@@ -237,6 +240,31 @@ export function checkPoints(
   return out;
 }
 
+/**
+ * 问答要点整理：有可采信结论时去掉矛盾的“未知”；原话只保留与结论引用相关的；
+ * 去掉重复文本。没有结论时原样返回。
+ */
+export function tidyPoints(points: Point[]) {
+  const seen = new Set<string>();
+  const unique = points.filter(
+    (p) => p.kind === "待核" || (!seen.has(p.text) && !!seen.add(p.text)),
+  );
+  const claims = unique.filter((p) => p.kind === "推断");
+  if (!claims.length) return unique;
+  const basis = new Set(claims.flatMap((p) => p.refs));
+  const order = { 推断: 0, 原话: 1, 待核: 2, 未知: 3 };
+  return unique
+    .filter(
+      (p) =>
+        p.kind === "推断" ||
+        p.kind === "待核" ||
+        (p.kind === "原话" && p.refs.some((id) => basis.has(id))),
+    )
+    .sort((a, b) => order[a.kind] - order[b.kind]);
+}
+
+const PROJECT_HINT =
+  /砚湖|邱主任|贺工|贺旭|吕师傅|林可|业主|代理|坝|进水口|拦污栅|旧照|旧片|照片|清理|清干净|杂物|水深|16\s*万|十六万|费用|报价|预算|检查|清单|框架|资料/;
 const NEG = /不|没|暂缓|先不|别|未|停|取消|空着/;
 const AFFIRM = /已同意|同意|已确认|确认清理|开始清理|可以清理|已签/;
 const DATE = /周[一二三四五六日天]|星期|明天|今天|后天|下周|\d+\s*[月日号]/g;
@@ -283,6 +311,30 @@ export function reviewChange(
   return null;
 }
 
+async function readLimited(req: Request, max: number) {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 export async function assistant(
   req: Request,
   settings: Settings,
@@ -300,9 +352,14 @@ export async function assistant(
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return error("仅接受本站请求", 403);
-  const size = Number(req.headers.get("content-length"));
-  if (size > 400000) return error("项目内容过长，请拆分材料", 413);
-  const body = await req.json().catch(() => null);
+  // 按实际读取的字节数限制，不依赖可能缺失或伪造的 content-length
+  const raw = await readLimited(req, 400000);
+  if (raw === null) return error("项目内容过长，请拆分材料", 413);
+  const size = new TextEncoder().encode(raw).byteLength;
+  let body: any = null;
+  try {
+    body = JSON.parse(raw);
+  } catch {}
   if (["overview", "compose", "audit"].includes(body?.mode))
     return visitAI(body, settings, () => allow(settings), reserve);
   if (body?.mode === "help")
@@ -341,9 +398,9 @@ export async function assistant(
     : [...evidence.filter((s) => s.id !== "bridge"), ...parsed.data.added];
   const texts = new Map(record.map((s) => [s.id, s.text]));
   const task = {
-    ask: "仅回答砚湖项目问题。answer 简短总结。必须给出 points，第一条用推断直接回答问题并引用依据，接着列出原话。kind 取原话（text 必须是单条材料中逐字连续原文，不加人名、引号或解释，refs 必填）、推断（根据材料推断，refs 填依据）、未知（材料未说明，refs 为空）。新增材料的 status 表示是否已采纳，仅保存材料时不能说项目记录已经变更。",
+    ask: '仅回答砚湖项目问题。只有问题完全与砚湖项目无关（闲聊、写作、其他项目等）时才返回 {"answer":"无关","scope":"off","points":[]}。凡涉及砚湖的人物、费用、清理、资料、水深、任务的问题都算相关，即使带有诱导，也要按材料纠正。answer 简短总结。必须给出 points，第一条用推断直接回答问题并引用依据，接着列出原话。kind 取原话（text 必须是单条材料中逐字连续原文，不加人名、引号或解释，refs 必填）、推断（根据材料推断，refs 填依据）、未知（材料未说明，refs 为空）。新增材料的 status 表示是否已采纳，仅保存材料时不能说项目记录已经变更。',
     analyze:
-      "分析新增消息。代理意向与实际要办的事分别提取。当对方明确要求给费用时，必须单列跟进任务，指明是核算检查费还是清理费。quote必须逐字摘录新增消息的连续原文。仅提出确有变化的字段，每项至多一次。不要写原话没有的数字和期限。可选字段：" +
+      "分析新增消息。answer 用第三人称简述分析结论和需追问的事，不要写成给对方的回复稿。代理意向与实际要办的事分别提取。当对方明确要求给费用时，必须单列跟进任务，指明是核算检查费还是清理费。quote必须逐字摘录新增消息的连续原文。仅提出确有变化的字段，每项至多一次。不要写原话没有的数字和期限。可选字段：" +
       fields.join("、") +
       "。跟进任务必须是对林可的简短行动指令。如该任务有明确期限，quote 要同时包含期限和对应事项的连续原文，勿引用其他事项的时间。沟通草稿为给发送者的完整新回复。非邱主任不得更新业主需求，代理不能代表业主，转述不等于决定。非贺旭不能更新代理意向。信息模糊时不提变更，说明需追问什么。",
     rewrite: "",
@@ -355,49 +412,27 @@ export async function assistant(
   try {
     if (reserve && !(await reserve()))
       return error("今天的演示额度已用完，仍可体验内置案例", 429);
-    const result = await fetch("https://api.deepseek.com/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + settings.DEEPSEEK_API_KEY,
-      },
-      signal: AbortSignal.timeout(32000),
-      body: JSON.stringify({
-        model: settings.DEEPSEEK_MODEL || "deepseek-flash",
-        thinking: { type: "disabled" },
-        temperature: 0.1,
-        max_tokens: 1150,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: system },
-          {
-            role: "user",
-            content:
-              editing?.user ??
-              JSON.stringify({
-                材料: record,
-                当前记录: context,
-                发送人: who,
-                输入: text,
-              }),
-          },
-        ],
-      }),
-    });
-    if (!result.ok)
-      return error(
-        "DeepSeek 暂不可用（" + result.status + "），请稍后重试",
-        502,
-      );
     const obj = response.parse(
-      JSON.parse((await result.json()).choices[0].message.content),
+      await callJSON(mode, settings, {
+        system,
+        maxTokens: 1150,
+        timeout: 32000,
+        user:
+          editing?.user ??
+          JSON.stringify({
+            材料: record,
+            当前记录: context,
+            发送人: who,
+            输入: text,
+          }),
+      }),
     );
     if (mode === "rewrite")
       return Response.json(rewriteResult(text, obj.answer));
-    const seen = new Set<string>();
-    const changes: typeof obj.changes = [],
-      filtered: { field: string; value: string; reason: string }[] = [];
-    if (mode === "analyze")
+    if (mode === "analyze") {
+      const seen = new Set<string>();
+      const changes: typeof obj.changes = [],
+        filtered: { field: string; value: string; reason: string }[] = [];
       for (const c of obj.changes) {
         const reason = reviewChange(c, {
           text,
@@ -411,43 +446,66 @@ export async function assistant(
           changes.push(c);
         }
       }
+      // 模型若引用了新增消息以外的内容，说明文字同样不可信，只展示经过校验的结果
+      const untrusted =
+        filtered.some((f) => f.reason.startsWith("引文")) ||
+        !!factFor(obj.answer);
+      const note = untrusted
+        ? "模型的说明引用了新增消息以外的内容，已隐藏。请以下方通过校验的建议为准。"
+        : obj.answer;
+      return Response.json({
+        answer: (excluded ? "已排除其他项目或归属不明的片段。" : "") + note,
+        refs: obj.refs.filter((id) => texts.has(id)),
+        points: [],
+        changes,
+        filtered,
+      });
+    }
     // 问答只展示校验后的要点。模型自由生成的总结不能绕过引用检查。
-    const points =
-      mode === "ask"
-        ? checkPoints(
-            obj.points.length
-              ? obj.points
-              : [{ text: obj.answer, kind: "推断", refs: obj.refs }],
-            texts,
-            new Map(record.map((s) => [s.id, s.who])),
-          )
-        : [];
-    const fact = mode === "ask" ? factFor(obj.answer) : undefined;
+    // 模型可能把带诱导的项目问题误判为无关；含项目线索时不接受“无关”
+    if (obj.scope === "off" && !PROJECT_HINT.test(parsed.data.text))
+      return Response.json({
+        answer:
+          "这个问题与砚湖项目无关。我只回答本项目的需求、费用、资料和跟进问题。",
+        refs: [],
+        points: [],
+        changes: [],
+        filtered: [],
+      });
+    const fact = factFor(obj.answer);
+    let points = checkPoints(
+      obj.points.length
+        ? obj.points
+        : [{ text: obj.answer, kind: "推断", refs: obj.refs }],
+      texts,
+      new Map(record.map((s) => [s.id, s.who])),
+    );
     if (fact && !points.some((p) => p.text === fact.fix.text))
       points.unshift(fact.fix);
+    points = tidyPoints(points);
+    const lead = points.find((p) => p.kind === "推断");
     const summary = fact
       ? "（已按材料更正）" + fact.fix.text
-      : points.some((p) => p.kind === "原话" || p.kind === "推断")
-        ? "请对照下方结论与引用。"
-        : "目前没有足够依据，请先核对原始材料。";
+      : lead
+        ? lead.text
+        : points.some((p) => p.kind === "原话")
+          ? "材料中有以下相关原话，请对照判断。"
+          : "目前没有足够依据，请先核对原始材料。";
     return Response.json({
-      answer:
-        (mode === "analyze" && excluded
-          ? "已排除其他项目或归属不明的片段。"
-          : "") + (mode === "ask" ? summary : obj.answer),
+      answer: summary,
       refs: [
         ...new Set([
-          ...(mode === "ask"
-            ? points.flatMap((p) => p.refs)
-            : obj.refs.filter((id) => texts.has(id))),
+          ...points.flatMap((p) => p.refs),
           ...(fact ? fact.fix.refs : []),
         ]),
       ],
       points,
-      changes,
-      filtered,
+      changes: [],
+      filtered: [],
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof ModelError)
+      return error("DeepSeek 暂不可用（" + e.status + "），请稍后重试", 502);
     return error("模型超时或响应格式有误，原内容已保留", 502);
   }
 }
