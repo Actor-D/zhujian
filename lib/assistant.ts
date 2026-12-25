@@ -137,20 +137,56 @@ const bigrams = (s: string) => {
     ),
   );
 };
+// 仅去掉明确处于接收位置的称谓，仍核对其他分句中的说话人和授权。
+function withoutRecipients(text: string) {
+  return text.replace(
+    /(给|向)(代理(?:方|商)?(?:[（(]贺(?:工|旭)[）)])?|贺工|贺旭|业主方?|邱主任)/g,
+    (full: string, prep: string, _name: string, index: number) => {
+      const rest = text.slice(index + full.length);
+      if (
+        /^(?:说|要求|同意|确认|承诺|认为|表示|批准|决定|答复|授权|的意见)/.test(
+          rest,
+        )
+      )
+        return full;
+      if (prep === "向" && !/^(?:发|转|提|交|送|传|寄|分享)/.test(rest))
+        return full;
+      return prep;
+    },
+  );
+}
+
 function supports(
   point: string,
   refs: string[],
   texts: Map<string, string>,
   speakers: Map<string, string>,
 ) {
-  const p = bigrams(point);
+  const p = bigrams(point.replace(/旧照片|旧照|旧片/g, "片子"));
+  const negative =
+    /不能|不得|不可|禁止|不允许|不外发|未授权|无法|无权|不支持|暂缓|不做|未同意|不同意|没(?:有)?同意|未确认/;
   return refs.some((id) => {
     const source = texts.get(id) ?? "";
     const who = speakers.get(id);
-    if (who === "贺旭" && /邱主任|业主/.test(point)) return false;
-    if (who === "邱主任" && /贺工|贺旭|代理/.test(point)) return false;
-    const negative =
-      /不能|不得|不可|禁止|不允许|不外发|暂缓|不做|未同意|不同意|没有同意|未确认/;
+    // 普遍禁止外发也涵盖特定收件人。其他引用不能借此推断原文没说的接收方。
+    const actors =
+      id === "photos" && negative.test(point)
+        ? withoutRecipients(point)
+        : point;
+    if (who === "贺旭" && /邱主任|业主/.test(actors)) return false;
+    if (who === "邱主任" && /贺工|贺旭|代理/.test(actors)) return false;
+    // 不能用后一分句的“不能”抵消前面错误的授权。
+    if (
+      id === "photos" &&
+      point
+        .split(/[，,。；;！\n]|但|不过/)
+        .some(
+          (clause) =>
+            /外发|发给|转交|寄给|提供整套|发送|转发/.test(clause) &&
+            !negative.test(clause),
+        )
+    )
+      return false;
     if (
       negative.test(source) &&
       !negative.test(point) &&
