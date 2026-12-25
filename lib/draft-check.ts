@@ -1,3 +1,4 @@
+import { completionIssues, type Sources } from "./completion.ts";
 import type { Audit } from "./visit-ai.ts";
 export const audiences = [
   "业主 / 客户",
@@ -6,9 +7,22 @@ export const audiences = [
   "公司领导",
   "销售本人",
 ];
-export function scanDraft(text: string, audience: string): Audit["issues"] {
-  const findings: Audit["issues"] = [];
-  if (!audiences.slice(0, 2).includes(audience)) return findings;
+export function externalCompletion(
+  text: string,
+  audience: string,
+  sources: Sources,
+) {
+  return audiences.slice(0, 2).includes(audience)
+    ? completionIssues(text, sources)
+    : [];
+}
+export function scanDraft(
+  text: string,
+  audience: string,
+  sources: Sources = "",
+): Audit["issues"] {
+  if (!audiences.slice(0, 2).includes(audience)) return [];
+  const findings = completionIssues(text, sources);
   for (const phrase of text
     .normalize("NFKC")
     .split(/[，,。！；;!?？\n]|(?=但|不过|然而)/)

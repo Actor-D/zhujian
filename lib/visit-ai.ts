@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { externalCompletion } from "./draft-check.ts";
+import { mergeIssues } from "./completion.ts";
 import {
   keys,
   labels,
@@ -210,8 +212,17 @@ export async function visitAI(
       );
     const response = await res.json();
     const raw = JSON.parse(response.choices[0].message.content);
-    if (input.mode === "audit")
-      return Response.json(z.object({ issues }).parse(raw));
+    const checked = (text: string, modelIssues: Audit["issues"]) =>
+      mergeIssues(
+        externalCompletion(text, input.audience ?? "", input.materials),
+        modelIssues,
+      );
+    if (input.mode === "audit") {
+      const result = z.object({ issues }).parse(raw);
+      return Response.json({
+        issues: checked(input.draft ?? "", result.issues),
+      });
+    }
     if (input.mode === "compose") {
       const candidate = z
         .object({ text: z.string().trim().min(1).max(6000), refs, issues })
@@ -221,7 +232,11 @@ export async function visitAI(
       );
       if (!verified.length)
         return error("这次文案缺少可核查的引文，请补充材料或重新生成。", 422);
-      return Response.json({ ...candidate, refs: verified });
+      return Response.json({
+        ...candidate,
+        refs: verified,
+        issues: checked(candidate.text, candidate.issues),
+      });
     }
     return Response.json(reportOf(raw, input));
   } catch {

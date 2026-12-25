@@ -3,6 +3,7 @@ import { Button } from "./ui/button";
 import { Sources } from "./analysis";
 import type { Space } from "./studio";
 import { requestProject } from "@/lib/portfolio";
+import { mergeIssues } from "@/lib/completion";
 import { scanDraft, audiences } from "@/lib/draft-check";
 import type { Composition, Audit, Job } from "@/lib/visit-ai";
 function Issues({ items }: { items: Audit["issues"] }) {
@@ -38,9 +39,15 @@ export function Compose({ p, save, go }: Space) {
   const [refs, cite] = useState(p.draftRefs?.[audience] ?? []);
   const seq = useRef(0);
   const dirty = text !== (p.drafts[audience] ?? "");
-  const issues = [...scanDraft(text, audience), ...(audit?.issues ?? [])];
+  const issues = mergeIssues(
+    scanDraft(text, audience, p.materials),
+    audit?.issues ?? [],
+  );
   const proposed = candidate
-    ? [...scanDraft(candidate.text, audience), ...candidate.issues]
+    ? mergeIssues(
+        scanDraft(candidate.text, audience, p.materials),
+        candidate.issues,
+      )
     : [];
   const options = { audience, recipient, tone, instruction, draft: text };
   function invalidate() {
