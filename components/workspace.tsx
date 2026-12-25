@@ -17,7 +17,7 @@ import {
 import { taskPlan, type AddedTask } from "@/lib/deadline";
 import { z } from "zod";
 import { prepareRequest } from "@/lib/context";
-export const pages = ["项目总览", "拜访复盘", "项目卡", "跟进中心", "沟通助手"];
+export const pages = ["项目总览", "拜访材料", "项目卡", "跟进任务", "跟进文案"];
 export type Popup =
   | ""
   | "新增材料"
@@ -282,6 +282,8 @@ export function useWorkspace() {
   function applyReview() {
     if (!step) {
       jump("clear");
+      // 手机上采纳第一项后保持抽屉打开，直接核对下一项
+      openPanel();
       return;
     }
     if (
@@ -360,6 +362,28 @@ export function useWorkspace() {
     } finally {
       loading("");
     }
+  }
+  /** 演示内置问题：直接给出带原话引用的预置答案，不调用模型 */
+  function preset() {
+    setChat(true);
+    answer((a) => [
+      ...a,
+      {
+        question: "为什么不能报 16 万？",
+        local: true,
+        answer:
+          "16 万只是代理贺工对检查和清理两项的口头估算，业主没有确认。检查与清理应分开核算。",
+        refs: ["amount", "budget"],
+        points: [
+          {
+            kind: "推断",
+            text: "16 万只是代理的口头估算，业主没有确认，不能写进对外清单。",
+            refs: ["amount", "budget"],
+          },
+          { kind: "原话", text: "我都没听过十六万。", refs: ["budget"] },
+        ],
+      },
+    ]);
   }
   function query(q: string) {
     if (!q.trim() || busy) return;
@@ -470,7 +494,7 @@ export function useWorkspace() {
   /** 采纳的草稿要写到哪位收件人 */
   const draftIndex = (p: Pending) => (p.source.who === "贺旭" ? 1 : 0);
   /**
-   * 确认所选更新。草稿与已有内容冲突时先询问（C03）：
+   * 采纳所选更新。草稿与已有内容冲突时先询问（C03）：
    * keep 保留现稿、append 追加到现稿末尾、replace 明确替换。
    */
   function accept(mode?: "keep" | "append" | "replace", none = false) {
@@ -611,6 +635,7 @@ export function useWorkspace() {
     });
   }
   return {
+    preset,
     draftStatus,
     applyChoices,
     keepOld,

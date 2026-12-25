@@ -16,9 +16,9 @@ test("两次新增任务均保留各自原话，重复输入不会写入", async
     await button(p, "新增材料").click();
     await p.locator("[role=dialog] textarea").fill(text);
     await button(p, "DeepSeek 实时分析").click();
-    await button(p, "确认所选更新").click();
+    await button(p, "采纳所选更新").click();
   }
-  await button(p, "跟进中心").click();
+  await button(p, "跟进任务").click();
   await p.getByText("跟进确认点位").click();
   await expect(p.locator("aside")).toContainText("确认点位");
   await p.getByText("跟进预约查阅").click();
@@ -55,18 +55,18 @@ test("核对两处原文、检查对外风险、隔离草稿和复制", async ({
   await expect(p.locator("#clear")).toBeVisible();
   await button(p, "采纳并起草").click();
   await shot(p, "draft");
-  await button(p, "复制微信").click();
+  await button(p, "复制正文").click();
   await expect(p.getByText("已复制，尚未发送")).toBeVisible();
   expect(await p.evaluate(() => navigator.clipboard.readText())).toContain(
     "现场查阅",
   );
   const part = p.getByLabel("草稿段落 1");
   await part.fill("水深16米，16万包清干净");
-  await expect(button(p, "复制微信")).toBeDisabled();
+  await expect(button(p, "复制正文")).toBeDisabled();
   await p.getByLabel("收件人").selectOption("1");
   await expect(part).toHaveValue(/贺工/);
   await p.reload();
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   await expect(part).toHaveValue(/16万/);
 });
 test("只采纳两项，查看任务依据、撤销与重置", async ({ page: p }) => {
@@ -74,9 +74,9 @@ test("只采纳两项，查看任务依据、撤销与重置", async ({ page: p 
   await button(p, "填入模拟消息").click();
   await button(p, "预览示例变更").click();
   await shot(p, "changes");
-  await button(p, "确认所选更新").click();
+  await button(p, "采纳所选更新").click();
   await expect(p.getByText("暂缓清理", { exact: true })).toBeVisible();
-  await button(p, "跟进中心").click();
+  await button(p, "跟进任务").click();
   await expect(p.getByText("优先核算检查费", { exact: false })).toBeVisible();
   await expect(p.locator("aside")).toContainText("17:32");
   await shot(p, "tasks");
@@ -94,18 +94,18 @@ test("手机核对路径和窄屏横向溢出", async ({ page: p }) => {
   await shot(p, "mobile");
   await button(p, "核对并起草").click();
   await button(p, "核对依据").click();
+  // 采纳第一项后抽屉保持打开，直接核对下一项
   await button(p, "采纳，核对下一项").click();
-  await button(p, "核对依据").click();
   await button(p, "采纳并起草").click();
   await shot(p, "mobile-draft");
   for (const width of [360, 768, 1100]) {
     await p.setViewportSize({ width, height: 800 });
     for (const name of [
       "项目总览",
-      "沟通助手",
-      "跟进中心",
+      "跟进文案",
+      "跟进任务",
       "项目卡",
-      "拜访复盘",
+      "拜访材料",
     ]) {
       if (width < 741) await button(p, "切换导航").click();
       await button(p, name).click();
@@ -132,8 +132,8 @@ test("离线失败保留新增材料，不伪造分析", async ({ page: p }) => 
 test("QH-01~03 业主与代理收件人下，风险句禁用复制，正常句可复制", async ({
   page: p,
 }) => {
-  await button(p, "沟通助手").first().click();
-  const copy = p.getByRole("button", { name: /复制微信/ });
+  await button(p, "跟进文案").first().click();
+  const copy = p.getByRole("button", { name: /复制正文/ });
   const cases: [string, boolean][] = [
     ["费用三千块左右。", false],
     ["报价包括清理进水口杂物。", false],
@@ -227,7 +227,7 @@ test("QH-05 实时示例轮换，重复内容不再调用模型并可查看已�
   await expect(dialog.getByTestId("analyze-mode")).toContainText("预生成");
   await button(p, "试一条实时消息").click();
   await button(p, "DeepSeek 实时分析").click();
-  await button(p, "确认所选更新").click();
+  await button(p, "采纳所选更新").click();
   expect(calls).toBe(1);
   await button(p, "用自己写的消息再试一次").click();
   await button(p, "试一条实时消息").click();

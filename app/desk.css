@@ -499,6 +499,20 @@ aside .scroll {
 }
 .composer:focus-within {
   border-color: var(--sea);
+  box-shadow: 0 0 0 3px rgb(0 118 108 / 22%);
+}
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 50;
+  background: #00423d;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.skip-link:focus {
+  top: 8px;
 }
 .composer textarea {
   display: block;
@@ -579,8 +593,11 @@ aside .scroll {
 }
 .foot {
   margin-top: auto;
-  padding-top: 18px;
-  position: relative;
+  padding: 18px 0 10px;
+  position: sticky;
+  bottom: 0;
+  background: white;
+  z-index: 4;
 }
 .foot:before {
   content: "";
@@ -777,6 +794,12 @@ aside .scroll {
   }
   .mobile-action {
     margin-top: 16px;
+    position: sticky;
+    bottom: 12px;
+    z-index: 5;
+    width: 100%;
+    justify-content: center;
+    box-shadow: 0 6px 18px rgb(0 60 55 / 22%);
   }
 }
 @media (max-width: 740px) {

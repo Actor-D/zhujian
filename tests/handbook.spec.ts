@@ -30,8 +30,8 @@ test("U01/U02 首屏写明交付对象、期限和三步进度", async ({ page: 
   await expect(p.locator("aside")).toContainText("业主决定");
 });
 
-test("U03 直达沟通助手显示默认稿，保留旧稿时有差异入口", async ({ page: p }) => {
-  await button(p, "沟通助手").click();
+test("U03 直达跟进文案显示默认稿，保留旧稿时有差异入口", async ({ page: p }) => {
+  await button(p, "跟进文案").click();
   await expect(p.getByTestId("draft-status")).toContainText("默认稿，尚未核对");
   await p.getByLabel("草稿段落 3").fill("请资料室找出接缝旧照，到访时现场核对。");
   await button(p, "项目总览").click();
@@ -47,32 +47,32 @@ test("U03 直达沟通助手显示默认稿，保留旧稿时有差异入口", a
 
 test("R10/R05 复制后就地提示，修改后需重新复制；预览显示收件人和风险", async ({ page: p, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await button(p, "沟通助手").click();
-  await button(p, "复制微信").click();
+  await button(p, "跟进文案").click();
+  await button(p, "复制正文").click();
   await expect(p.getByTestId("copied")).toContainText("已复制，尚未发送");
   await p.getByLabel("草稿段落 5").fill("请吕师傅协助指认接缝。");
   await expect(p.getByTestId("copied")).toContainText("需要重新复制");
   await p.getByLabel("草稿段落 5").fill("本次清理免费。");
-  await expect(button(p, "复制微信")).toBeDisabled();
+  await expect(button(p, "复制正文")).toBeDisabled();
   await button(p, "预览").click();
   await expect(p.getByTestId("preview-risks")).toContainText("邱主任");
   await expect(p.getByTestId("preview-risks")).toContainText("免费");
   await p.keyboard.press("Escape");
   await p.getByLabel("草稿段落 5").fill("");
   await expect(p.locator("main")).toContainText("第 5 段为空");
-  await button(p, "跟进中心").click();
+  await button(p, "跟进任务").click();
   await expect(p.getByText("已完成 0")).toBeVisible();
 });
 
 test("R03/T16 需复核的句子提示但不阻止复制", async ({ page: p }) => {
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   await p.getByLabel("草稿段落 3").fill("不发整套，只发三张可以吗？");
   await expect(p.locator("main .warn.review")).toContainText("可提供范围");
-  await expect(button(p, "复制微信")).toBeEnabled();
+  await expect(button(p, "复制正文")).toBeEnabled();
 });
 
 test("R06 必留要点：删掉现场查阅限制时提醒", async ({ page: p }) => {
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   await expect(p.getByTestId("key-points")).toContainText("✓ 旧照现场查阅");
   await p.getByLabel("草稿段落 1").fill("邱主任，您好！麻烦协调三件事。");
   await p.getByLabel("草稿段落 3").fill("请资料室找出接缝旧照。");
@@ -81,7 +81,7 @@ test("R06 必留要点：删掉现场查阅限制时提醒", async ({ page: p })
 
 test("R05/R06 含风险的 AI 精简稿不能一键替换", async ({ page: p }) => {
   await mockAnalyze(p, { answer: "邱主任您好，旧照整套发您，我们保证清理干净。" });
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   await button(p, "AI 精简（发送至 DeepSeek）").click();
   await expect(button(p, "含风险，不能替换")).toBeDisabled();
   await expect(dialog(p)).toContainText("精简后缺少要点");
@@ -102,8 +102,8 @@ test("E01/E02 混合消息可调整归属，只把砚湖片段交给模型，原
   await button(p, "DeepSeek 实时分析").click();
   expect(sent?.keep).toBe("砚湖周五查坝，");
   await expect(p.getByTestId("excluded")).toContainText("望桐下周再说");
-  await button(p, "确认所选更新").click();
-  await button(p, "拜访复盘").click();
+  await button(p, "采纳所选更新").click();
+  await button(p, "拜访材料").click();
   await p.locator("main .tabs").getByRole("button", { name: "新增材料" }).click();
   await expect(p.locator("main")).toContainText("原文保留供追溯");
   await expect(p.locator("main")).toContainText("已采纳：跟进任务");
@@ -149,11 +149,11 @@ test("C02 模型无变化与建议被过滤分别说明原因", async ({ page: p
   await button(p, "DeepSeek 实时分析").click();
   await expect(p.getByTestId("no-change")).toContainText("都未通过校验");
   await expect(p.getByTestId("filtered")).toContainText("只有邱主任能确认业主需求");
-  await expect(button(p, "确认所选更新")).toBeDisabled();
+  await expect(button(p, "采纳所选更新")).toBeDisabled();
 });
 
 test("C03 手改贺工回复后采纳新草稿，可保留、追加或替换", async ({ page: p }) => {
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   await p.getByLabel("收件人").selectOption("1");
   await p.getByLabel("草稿段落 1").fill("贺工，我手改的回复。");
   await button(p, "新增材料").click();
@@ -161,10 +161,10 @@ test("C03 手改贺工回复后采纳新草稿，可保留、追加或替换", a
   await button(p, "预览示例变更").click();
   await p.getByRole("checkbox").nth(2).check();
   await expect(p.getByTestId("change-summary")).toContainText("将影响已有的贺工回复");
-  await button(p, "确认所选更新").click();
+  await button(p, "采纳所选更新").click();
   await expect(dialog(p)).toContainText("我手改的回复");
   await button(p, "追加到现稿末尾").click();
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   await p.getByLabel("收件人").selectOption("1");
   await expect(p.getByLabel("草稿段落 1")).toHaveValue(/我手改的回复[\s\S]*坝面检查费用我先核算/);
 });
@@ -190,7 +190,7 @@ test("E03/A01 问答引用已保存的新增材料，结论按原话、推断、
   await button(p, "新增材料").click();
   await dialog(p).locator("textarea").fill("先把坝面检查的费用给我");
   await button(p, "DeepSeek 实时分析").click();
-  await button(p, "确认所选更新").click();
+  await button(p, "采纳所选更新").click();
   await p.getByLabel("询问当前项目").fill("为什么先核算检查费");
   await button(p, "提问").click();
   await expect(p.locator("aside [data-kind=原话]")).toBeVisible();
@@ -219,7 +219,7 @@ test("A05 问答、分析、精简分别断网、限额、超时时保留输入�
   await expect(dialog(p)).toContainText("已达上限");
   await expect(dialog(p).locator("textarea")).toHaveValue("资料室周五有人");
   await p.keyboard.press("Escape");
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   const before = await p.getByLabel("草稿段落 3").inputValue();
   await button(p, "AI 精简（发送至 DeepSeek）").click();
   await expect(p.locator("aside")).toContainText("原内容已保留");
@@ -230,7 +230,7 @@ test("D02 本地记录损坏时不覆盖原数据，可导出或改用初始案�
   await p.evaluate(() => localStorage.setItem("qianhang.ct26114.v2", "{broken"));
   await p.reload();
   await expect(p.getByTestId("storage-alert")).toContainText("原数据仍保留");
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   await p.getByLabel("草稿段落 1").fill("改动");
   expect(await p.evaluate(() => localStorage.getItem("qianhang.ct26114.v2"))).toBe("{broken");
   p.once("dialog", (d) => d.accept());

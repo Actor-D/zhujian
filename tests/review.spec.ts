@@ -13,12 +13,12 @@ test("先勾选再改成承诺不能更新，恢复安全内容可采纳", async
   await button(p, "预览示例变更").click();
   await p.getByRole("checkbox", { name: "沟通草稿" }).check();
   const draft = p.getByLabel("编辑沟通草稿");
-  const accept = button(p, "确认所选更新");
+  const accept = button(p, "采纳所选更新");
   await draft.fill("贺工，我们已核实可以保证清理干净。");
   await expect(accept).toBeDisabled();
   await draft.fill("贺工，检查费单独核算，清理暂缓。");
   await accept.click();
-  await button(p, "沟通助手").click();
+  await button(p, "跟进文案").click();
   await p.getByLabel("收件人").selectOption("1");
   await expect(p.getByLabel("草稿段落 1")).toHaveValue(
     "贺工，检查费单独核算，清理暂缓。",
@@ -90,7 +90,7 @@ for (const width of [1440, 375]) {
     await expect(dialog).toHaveCount(0);
     await guide.click();
     await button(p, "从旧照核对开始").click();
-    await expect(p.getByRole("heading", { name: "拜访复盘" })).toBeVisible();
+    await expect(p.getByRole("heading", { name: "拜访材料" })).toBeVisible();
     await expect(p.locator("main")).toContainText("整套不能往外发");
   });
 }

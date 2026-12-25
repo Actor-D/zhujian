@@ -254,28 +254,17 @@ function Insights() {
         <small className="block mt-4" data-testid="check-target">
           收件人：{people[w.target]}
         </small>
-        {blocks.length > 0 && <h3 className="mt-3">请先修正</h3>}
-        {blocks.map(({ m, clauses }) => (
-          <p key={m} className="warn" data-level="block">
-            {m}
-            {clauses.map((c) => (
-              <small key={c} className="block">
-                “{c}”
-              </small>
-            ))}
+        {(blocks.length > 0 || reviews.length > 0) && (
+          <p
+            className={blocks.length ? "warn" : "warn review"}
+            data-testid="check-summary"
+          >
+            {blocks.length > 0 && "需修改 " + blocks.length + " 处"}
+            {blocks.length > 0 && reviews.length > 0 && "，"}
+            {reviews.length > 0 && "请复核 " + reviews.length + " 处"}
+            。问题句已在正文下方标出。
           </p>
-        ))}
-        {reviews.length > 0 && <h3 className="mt-3">请人工复核</h3>}
-        {reviews.map(({ m, clauses }) => (
-          <p key={m} className="warn review">
-            {m}
-            {clauses.map((c) => (
-              <small key={c} className="block">
-                “{c}”
-              </small>
-            ))}
-          </p>
-        ))}
+        )}
         {!blocks.length && (
           <>
             <h3 className="mt-6">
@@ -310,6 +299,18 @@ function Insights() {
             ))}
           </div>
         )}
+        {missing.some((m) => !points.some((p) => p.label === m)) && (
+          <div className="mt-4" data-testid="lost-details">
+            <h3>改动后缺少</h3>
+            {missing
+              .filter((m) => !points.some((p) => p.label === m))
+              .map((m) => (
+                <small key={m} className="block my-1">
+                  ⚠ {m}
+                </small>
+              ))}
+          </div>
+        )}
         <small className="block mt-3">
           规则只覆盖已知句式，请在复制前人工复核收件人和内容。
         </small>
@@ -328,7 +329,7 @@ function Insights() {
         <p>先确认杂物位置，再评估工具。</p>
         <Citation id="clear" />
       </div>
-      <small className="mt-4 block">首次分析 · 预生成</small>
+      <small className="mt-4 block">首次分析 · 内置示例，不计费</small>
     </>
   );
 }
@@ -385,12 +386,16 @@ export function Assistant() {
               <div key={i}>
                 <div className="question">{a.question}</div>
                 <small>
-                  {a.local ? "离线 · 预生成参考" : "DeepSeek · 实时回答"}
+                  {a.local ? "预置答案 · 不计费" : "DeepSeek · 实时回答"}
                 </small>
                 <p className="whitespace-pre-line">{a.answer}</p>
                 {a.points?.map((pt, k) => (
                   <div key={k} className="my-2 text-[13px]" data-kind={pt.kind}>
-                    <span className="tag mr-1">{pt.kind}</span>
+                    <span className="tag mr-1">
+                      {{ 未知: "材料未说明", 待核: "待核实" }[
+                        pt.kind as "未知" | "待核"
+                      ] ?? pt.kind}
+                    </span>
                     {pt.text}
                     {pt.kind === "待核" && (
                       <small className="block">
@@ -414,23 +419,21 @@ export function Assistant() {
         )}
       </div>
       <div className="bottomchat">
-        {!w.chat && (
+        {!w.chat && w.page !== 4 && (
           <button
             className="link suggestion"
             disabled={!!w.busy}
-            onClick={() =>
-              w.page === 4 ? w.rewrite() : w.query("为什么不能报 16 万？")
-            }
+            onClick={w.preset}
           >
             <MessageCircle />
-            {w.page === 4 ? "再精简一点" : "为什么不能报 16 万？"}
-            <ArrowUpRight />
+            为什么不能报 16 万？
+            <span className="free-tag">预置答案 · 不计费</span>
           </button>
         )}
         {w.error && !w.modal && <p className="warn">{w.error}</p>}
         <div className="composer">
           <textarea
-            placeholder="询问当前项目…"
+            placeholder="询问当前项目（发送至 DeepSeek，计费）…"
             aria-label="询问当前项目"
             rows={2}
             value={w.question}

@@ -82,6 +82,9 @@ function Demo({ projects, walk }: { projects: () => void; walk: Walk }) {
           if (e.key === "Escape" && !w.modal) w.setDrawer("");
         }}
       >
+        <a className="skip-link" href="#main">
+          跳到主要内容
+        </a>
         {w.drawer && (
           <button
             className="scrim"
@@ -131,7 +134,7 @@ function Demo({ projects, walk }: { projects: () => void; walk: Walk }) {
             <ChevronDown size={16} />
           </button>
         </nav>
-        <main ref={w.main}>
+        <main ref={w.main} id="main" tabIndex={-1}>
           <header className="bar">
             <Button
               size="icon"
@@ -146,7 +149,7 @@ function Demo({ projects, walk }: { projects: () => void; walk: Walk }) {
               <Menu />
             </Button>
             <button onClick={projects}>我的项目</button>
-            <span className="breadcrumb"> /　CT-26114</span>
+            <span className="breadcrumb"> /　砚湖水库（演示）</span>
             {tutorial.entry}
             <Button variant="outline" onClick={w.add} disabled={!!w.busy}>
               <Plus />
@@ -193,7 +196,9 @@ function Demo({ projects, walk }: { projects: () => void; walk: Walk }) {
                 <div className="tutorial-intro">
                   <b>实操进度 · 第 {walk.state.step + 1} 步</b>
                   <div>
-                    <button onClick={projects}>回到项目继续</button>
+                    <button className="primary" onClick={projects}>
+                      回到项目继续
+                    </button>
                     <button onClick={() => walk.update(null)}>退出实操</button>
                   </div>
                 </div>
