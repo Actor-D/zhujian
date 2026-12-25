@@ -12,6 +12,12 @@ import {
   Search,
   Undo2,
 } from "lucide-react";
+import {
+  followUpTasks,
+  scheduleText,
+  isPriceTask,
+  taskPlan,
+} from "@/lib/deadline";
 import { useDesk } from "./workspace";
 import { Lake, Rov } from "./art";
 import { Button } from "./ui/button";
@@ -121,7 +127,9 @@ export function Overview() {
             <Clock3 size={17} />
             {first === 0
               ? "12 月 23 日下午前 · 交给业主邱主任"
-              : items[first]?.day || "查看完成记录"}
+              : items[first]
+                ? scheduleText(items[first])
+                : "查看完成记录"}
           </small>
           {first === 0 && <Steps />}
         </div>
@@ -175,8 +183,8 @@ export function Overview() {
             <span>
               {data.done.includes(i) ? (
                 "已完成"
-              ) : i === 2 ? (
-                "12/25 中午前"
+              ) : i === 2 || i >= 4 ? (
+                scheduleText(t)
               ) : (
                 <span className="tag">{i === 1 ? "待核实" : t.state}</span>
               )}
@@ -416,12 +424,8 @@ function PendingView() {
     (_, k) => !(fieldsChanged.has("沟通草稿") && k === idx),
   );
   const reopen =
-    s.who === "贺旭" &&
     data.done.includes(2) &&
-    selected.some(
-      (c) =>
-        c.field === "跟进任务" && /检查费|核算|估价|报价|费用/.test(c.value),
-    );
+    selected.some((c) => c.field === "跟进任务" && isPriceTask(s.who, c.value));
   const overwrite =
     fieldsChanged.has("沟通草稿") &&
     format(data.drafts[idx]) !== format(initialDrafts[idx]);
@@ -473,6 +477,8 @@ function PendingView() {
         </>
       )}
       {pending.changes.map((c, i) => {
+        const plan =
+          c.field === "跟进任务" ? taskPlan(c, s, data.priceUpdate) : undefined;
         const blocked =
           c.field === "沟通草稿" ? risks(c.value, idx) : ([] as string[]);
         return (
@@ -515,6 +521,15 @@ function PendingView() {
                 }
               />
               <small className="block text-slate-500">依据“{c.quote}”</small>
+              {plan && (
+                <small
+                  className="block mt-1 text-teal-800"
+                  data-testid="task-deadline"
+                >
+                  {plan.old && <>原期限 {scheduleText(plan.old)} → </>}
+                  采纳后 {scheduleText(plan.schedule)}
+                </small>
+              )}
               {blocked.map((x) => (
                 <p key={x} className="warn">
                   {x}
@@ -579,27 +594,7 @@ function PendingView() {
   );
 }
 export function taskList(w: ReturnType<typeof useDesk>) {
-  const { work, priceUpdate } = w.data;
-  const base = tasks.map((t, i) =>
-    i === 2 && priceUpdate
-      ? {
-          ...t,
-          title: priceUpdate.title,
-          refs: [priceUpdate.source.id, ...t.refs],
-        }
-      : t,
-  );
-  return [
-    ...base,
-    ...work.map(({ source, title }) => ({
-      title,
-      person: source.who,
-      day: "待安排",
-      state: "待跟进",
-      refs: [source.id],
-      tip: "由新增材料确认的任务。",
-    })),
-  ];
+  return followUpTasks(w.data.work, w.data.priceUpdate);
 }
 export function Tasks() {
   const w = useDesk(),

@@ -213,7 +213,7 @@ function Insights() {
             s && (
               <div className="blocktext" key={id}>
                 <Citation id={id} label={s.who + " · " + s.at} />
-                <p>“{s.text}”</p>
+                <p>“{s.scoped ?? s.text}”</p>
               </div>
             )
           );

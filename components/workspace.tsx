@@ -14,6 +14,7 @@ import {
   type Source,
   type Change,
 } from "@/lib/project";
+import { taskPlan, type AddedTask } from "@/lib/deadline";
 import { z } from "zod";
 import { prepareRequest } from "@/lib/context";
 export const pages = ["项目总览", "拜访复盘", "项目卡", "跟进中心", "沟通助手"];
@@ -47,8 +48,8 @@ type RecordState = {
   added: Source[];
   history: string[];
   choices: number[];
-  work: { title: string; source: Source }[];
-  priceUpdate?: { title: string; source: Source };
+  work: AddedTask[];
+  priceUpdate?: AddedTask;
   /** 已完成两步核对 */
   reviewed: boolean;
   /** 当前业主稿依据哪组选择生成；null 表示仍是默认稿或未按选择生成 */
@@ -89,6 +90,17 @@ const sourceSchema = z.object({
   status: z.string().optional(),
 });
 /** 本地记录结构校验（D02）。旧版数据缺少的字段用默认值补齐 */
+const taskSchema = z.object({
+  title: z.string(),
+  source: sourceSchema,
+  schedule: z
+    .object({
+      day: z.string(),
+      state: z.string(),
+      sourceId: z.string().optional(),
+    })
+    .optional(),
+});
 const stored = z.object({
   version: z.number().optional(),
   values: z.record(z.string(), z.string()).optional(),
@@ -98,10 +110,8 @@ const stored = z.object({
   added: z.array(sourceSchema).optional(),
   history: z.array(z.string()).optional(),
   choices: z.array(z.number().int().min(0).max(1)).length(2).optional(),
-  work: z
-    .array(z.object({ title: z.string(), source: sourceSchema }))
-    .optional(),
-  priceUpdate: z.object({ title: z.string(), source: sourceSchema }).optional(),
+  work: z.array(taskSchema).optional(),
+  priceUpdate: taskSchema.optional(),
   reviewed: z.boolean().optional(),
   applied: z.array(z.number()).nullable().optional(),
   kept: z.boolean().optional(),
@@ -493,7 +503,8 @@ export function useWorkspace() {
       return;
     }
     const next = structuredClone(data);
-    for (const { field, value } of selected) {
+    for (const change of selected) {
+      const { field, value } = change;
       if (field === "沟通草稿") {
         if (mode === "keep") continue;
         if (mode === "append") {
@@ -507,11 +518,13 @@ export function useWorkspace() {
         }
       } else next.values[field] = value;
       if (field === "跟进任务") {
-        const job = { title: value, source: pending.source };
-        if (
-          pending.source.who === "贺旭" &&
-          /检查费|核算|估价|报价|费用/.test(value)
-        ) {
+        const { price, schedule } = taskPlan(
+          change,
+          pending.source,
+          data.priceUpdate,
+        );
+        const job = { title: value, source: pending.source, schedule };
+        if (price) {
           next.priceUpdate = job;
           next.done = next.done.filter((x) => x !== 2);
         } else next.work.push(job);
