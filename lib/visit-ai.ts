@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { externalCompletion } from "./draft-check.ts";
+import { externalClaims } from "./draft-check.ts";
 import { mergeIssues } from "./completion.ts";
 import {
   keys,
@@ -214,7 +214,7 @@ export async function visitAI(
     const raw = JSON.parse(response.choices[0].message.content);
     const checked = (text: string, modelIssues: Audit["issues"]) =>
       mergeIssues(
-        externalCompletion(text, input.audience ?? "", input.materials),
+        externalClaims(text, input.audience ?? "", input.materials),
         modelIssues,
       );
     if (input.mode === "audit") {
