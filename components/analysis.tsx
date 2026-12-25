@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Bill } from "./ui/bill";
 import { Button } from "./ui/button";
 import {
   applyReport,
@@ -79,6 +80,7 @@ export function Analysis({
               : r
                 ? "重新分析整个项目"
                 : "分析全部材料"}
+          {p.materials.length > 0 && !busy && <Bill />}
         </Button>
       </div>
       <p>

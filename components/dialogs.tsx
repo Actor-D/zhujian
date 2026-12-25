@@ -1,4 +1,5 @@
 import * as D from "@radix-ui/react-dialog";
+import { Bill } from "./ui/bill";
 import { X } from "lucide-react";
 import { useDesk } from "./workspace";
 import { Button } from "./ui/button";
@@ -140,7 +141,7 @@ export function Dialogs({ tutorial }: { tutorial: () => void }) {
                   ? "这条消息已在项目材料中，改写后才能再次分析。"
                   : w.sample
                     ? "模式：预生成示例，不调用模型"
-                    : "模式：DeepSeek 实时调用"}
+                    : "模式：DeepSeek 实时调用（计费）"}
               </small>
               <div className="flex gap-3 justify-between flex-wrap mt-4">
                 <Button
@@ -178,6 +179,7 @@ export function Dialogs({ tutorial }: { tutorial: () => void }) {
                   {current >= 0 ? "换一条示例" : "试一条实时消息"}
                 </Button>
                 <Button
+                  variant={w.sample ? "default" : "outline"}
                   disabled={!!w.busy || !w.input.trim() || duplicate}
                   onClick={w.analyze}
                 >
@@ -186,6 +188,7 @@ export function Dialogs({ tutorial }: { tutorial: () => void }) {
                     : w.sample
                       ? "预览示例变更"
                       : "DeepSeek 实时分析"}
+                  {!w.sample && !w.busy && <Bill />}
                 </Button>
               </div>
             </>

@@ -297,3 +297,16 @@
 .studio-edit {
   scroll-margin-top: 155px;
 }
+
+.next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #c9e4e1;
+  background: #edf8f6;
+  border-radius: 8px;
+  color: #144945;
+}

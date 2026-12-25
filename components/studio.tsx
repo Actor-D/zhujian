@@ -330,6 +330,7 @@ export default function Studio({
                   p={p}
                   save={save}
                   analyze={analyze}
+                  go={go}
                 />
               )}
               {tab === "全项目分析" && (

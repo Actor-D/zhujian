@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Bill } from "./ui/bill";
 import { Upload, Plus, Trash2 } from "lucide-react";
 import { Button } from "./ui/button";
 import type { Space } from "./studio";
@@ -132,16 +133,19 @@ export function Materials({
   p,
   save,
   analyze,
+  go,
   practice = false,
 }: {
   practice?: boolean;
+  go?: (tab: string) => void;
   p: Project;
   save: Space["save"];
   analyze?: (next: Project) => void;
 }) {
   const [rows, set] = useState<Material[]>([]),
     [progress, show] = useState(""),
-    [errors, fail] = useState<string[]>([]);
+    [errors, fail] = useState<string[]>([]),
+    [saved, remember] = useState(0);
   const chars = [...p.materials, ...rows].reduce(
     (n, m) => n + m.text.length,
     0,
@@ -192,6 +196,7 @@ export function Materials({
       const next = await save({ ...p, materials, pending: undefined });
       set([]);
       fail([]);
+      remember(run ? 0 : rows.length);
       if (run) analyze?.(next);
     } catch {
       /* 父级显示存储错误 */
@@ -326,6 +331,16 @@ export function Materials({
           </fieldset>
         );
       })}
+      {saved > 0 && !rows.length && go && (
+        <div className="next-step" role="status">
+          <b>已保存 {saved} 份材料。下一步：</b>
+          <Button onClick={() => go("跟进任务")}>手动添加任务</Button>
+          <Button variant="outline" onClick={() => go("全项目分析")}>
+            去全项目分析
+            <Bill />
+          </Button>
+        </div>
+      )}
       {rows.length > 0 && (
         <>
           <p>
@@ -347,10 +362,12 @@ export function Materials({
             </Button>
             {analyze && (
               <Button
+                variant="outline"
                 disabled={!!progress || invalid}
                 onClick={() => submit(true)}
               >
                 保存并重新分析
+                <Bill />
               </Button>
             )}
           </div>

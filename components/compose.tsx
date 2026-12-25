@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Bill } from "./ui/bill";
 import { Button } from "./ui/button";
 import { Sources } from "./analysis";
 import type { Space } from "./studio";
@@ -243,8 +244,9 @@ export function Compose({ p, save, go }: Space) {
               : "本地规则实时检查中。语义风险需另做 AI 复核。"}
         </small>
         <div className="studio-actions">
-          <Button onClick={generate}>
+          <Button variant="outline" onClick={generate}>
             {text ? "按要求重新生成" : "AI 生成文案"}
+            <Bill />
           </Button>
           <Button
             variant="outline"
@@ -252,12 +254,9 @@ export function Compose({ p, save, go }: Space) {
             onClick={() => runAudit()}
           >
             AI 风险复核
+            <Bill />
           </Button>
-          <Button
-            variant="outline"
-            disabled={!dirty}
-            onClick={() => persist(text, refs)}
-          >
+          <Button disabled={!dirty} onClick={() => persist(text, refs)}>
             保存草稿
           </Button>
           <Button
