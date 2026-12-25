@@ -197,9 +197,41 @@ export const keyPoints: { label: string; test: RegExp }[][] = [
   [{ label: "参数标明待核", test: /待核|核实|确认/ }],
 ];
 export function missingPoints(before: string, after: string, target: number) {
-  return keyPoints[target]
-    .filter((p) => p.test.test(before) && !p.test.test(after))
-    .map((p) => p.label);
+  return [
+    ...keyPoints[target]
+      .filter((p) => p.test.test(before) && !p.test.test(after))
+      .map((p) => p.label),
+    ...lostDetails(before, after),
+  ];
+}
+
+const details = [
+  {
+    label: "期限",
+    re: /(?:(?:本|下)?(?:周|星期)[一二三四五六日天]|\d{1,2}月\d{1,2}[日号]|今天|明天|后天|月底|年底)(?:上午|下午|中午|晚上)?(?:\d{1,2}(?:点半?|:\d{2}))?(?:之前|前)?/g,
+  },
+  {
+    label: "数字",
+    re: /\d+(?:\.\d+)?(?:万元|万|元|米|天|周|个|套|台|页|张|%|位|名|人|家|份|次|种|小时|分钟)/g,
+  },
+  {
+    label: "否定",
+    re: /(?:暂不|无需|不能|不会|不用|不得|不|未|勿)(?:安排清理|安排|往外发|外发|承诺|保证|包含|包括|含|报价|收费|确认|同意|清理|发货|交付|开课|批准|获批|审批|确定)/g,
+  },
+];
+export function lostDetails(before: string, after: string) {
+  const norm = (s: string) => s.normalize("NFKC").replace(/\s/g, "");
+  const original = norm(before),
+    candidate = norm(after);
+  const out: string[] = [];
+  for (const { label, re } of details) {
+    // 以完整单位比较，避免“12位”被识别为保留了“2位”。
+    const retained = new Set(candidate.match(re) ?? []);
+    for (const m of new Set(original.match(re) ?? [])) {
+      if (!retained.has(m)) out.push(label + "“" + m + "”");
+    }
+  }
+  return out;
 }
 
 /* ---------- 项目拆分（E01） ---------- */

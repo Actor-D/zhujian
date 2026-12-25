@@ -346,11 +346,21 @@ function RewriteChoice({ close }: { close: () => void }) {
     (h) => h.level === "block",
   );
   const missing = missingPoints(before, w.replacement, w.target);
+  const saved =
+    Array.from(before.trim()).length - Array.from(w.replacement.trim()).length;
+  const unchanged = w.replacement.trim() === before.trim();
+  const blocked =
+    !!hits.length || !!missing.length || saved <= 0 || !w.replacement.trim();
   return (
     <>
       <small>当前草稿</small>
       <p className="whitespace-pre-line">{before}</p>
-      <small>DeepSeek 精简建议</small>
+      <small>
+        {w.localTrim
+          ? "模型未改动原稿，已在本地删去结尾客套语"
+          : "DeepSeek 精简建议"}
+        {saved > 0 && " · 减少 " + saved + " 字"}
+      </small>
       <p className="whitespace-pre-line">{w.replacement}</p>
       {hits.map((h) => (
         <p key={h.message + h.clause} className="warn" data-level="block">
@@ -362,21 +372,23 @@ function RewriteChoice({ close }: { close: () => void }) {
           精简后缺少要点：{x}
         </p>
       ))}
-      {w.replacement.trim() === before.trim() && (
-        <small className="block">模型没有改动正文。</small>
+      {saved <= 0 && (
+        <small className="block">
+          {unchanged ? "模型没有改动正文。" : "建议稿没有缩短，已保留原稿。"}
+        </small>
       )}
       <Button variant="ghost" onClick={close}>
         保留原稿
       </Button>
       <Button
-        disabled={!!hits.length}
+        disabled={blocked}
         onClick={() => {
           w.remember(w.data.drafts[w.target]);
           w.updateDraft([w.replacement]);
           close();
         }}
       >
-        {hits.length ? "含风险，不能替换" : "采用新稿"}
+        {hits.length ? "含风险，不能替换" : blocked ? "不能替换" : "采用新稿"}
       </Button>
     </>
   );

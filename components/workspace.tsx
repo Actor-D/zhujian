@@ -148,6 +148,7 @@ export function useWorkspace() {
     [stamp, time] = useState(""),
     [sample, sampleMode] = useState(false);
   const [replacement, replace] = useState(""),
+    [localTrim, setLocalTrim] = useState(false),
     [oldDraft, remember] = useState<string[] | null>(null);
   /** 本次会话复制过的正文；不持久化，刷新后不宣称仍在剪贴板 */
   const [copied, setCopied] = useState<{ target: number; text: string } | null>(
@@ -344,6 +345,7 @@ export function useWorkspace() {
       refs: string[];
       changes: Change[];
       points?: Answer["points"];
+      localTrim?: boolean;
       filtered?: Pending["filtered"];
     };
   }
@@ -604,6 +606,7 @@ export function useWorkspace() {
         return;
       }
       replace(r.answer);
+      setLocalTrim(!!r.localTrim);
       popup("采用新稿");
     });
   }
@@ -673,6 +676,7 @@ export function useWorkspace() {
     sample,
     sampleMode,
     replacement,
+    localTrim,
     oldDraft,
     remember,
     add,
