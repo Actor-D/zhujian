@@ -163,10 +163,10 @@ export function Coach({
               <Pause size={13} />
               暂停
             </button>
-            {step < 6 ? (
+            {step < 6 && (step > 0 || s.project) ? (
               <button
                 className="advance"
-                disabled={busy || (!step && !s.project)}
+                disabled={busy}
                 onClick={() => move(step + 1)}
               >
                 {step === 3 && !project?.pending ? "跳到任务" : "下一步"}

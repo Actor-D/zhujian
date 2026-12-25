@@ -274,3 +274,26 @@
   display: block;
   color: var(--muted);
 }
+.studio .sample-list {
+  margin: 14px 0;
+  font-size: 14px;
+  color: #174e4b;
+}
+.studio .sample-list p {
+  margin: 3px 0 10px;
+}
+.studio .sample-list .studio-actions {
+  gap: 7px;
+  margin-top: 6px;
+}
+.studio .sample-list button {
+  font-size: 14px;
+  padding: 6px 11px;
+}
+.studio-edit:focus {
+  outline: 2px solid #41998d;
+  outline-offset: 2px;
+}
+.studio-edit {
+  scroll-margin-top: 155px;
+}

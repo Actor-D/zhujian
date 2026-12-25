@@ -108,3 +108,59 @@ test("AI 使用咨询须主动提交且不携带当前项目，可回到引用�
   expect(payloads).toEqual([{ mode: "help", question: "如何免费保存？" }]);
   await expect(p.getByRole("dialog")).toContainText("逐份校对");
 });
+test("使用自有材料时只在确认分析后提交，保护未采纳选择和跨项目进度", async ({
+  page: p,
+}) => {
+  let calls = 0;
+  await p.route("**/api/assistant", (r) => {
+    const { mode, materials } = r.request().postDataJSON();
+    expect(mode).toBe("overview");
+    calls++;
+    return r.fulfill({
+      json: {
+        summary: "原话待核",
+        time: new Date().toISOString(),
+        ids: [materials[0].id],
+        fields: [
+          {
+            key: "needs",
+            value: "远程培训",
+            refs: [{ id: materials[0].id, quote: "需要远程培训" }],
+          },
+        ],
+        risks: [],
+        tasks: [],
+        rejected: 0,
+      },
+    });
+  });
+  const click = (name: string) => button(p, name).click();
+  await p.goto("/");
+  await click("用自己的材料");
+  await p.getByLabel("新项目名称").fill("项目甲");
+  await click("创建项目");
+  await click("下一步");
+  await click("粘贴文字");
+  await p.getByLabel("材料正文").fill("赵主管：需要远程培训。");
+  expect(calls).toBe(0);
+  await click("保存并重新分析");
+  const coach = p.getByLabel("实操引导");
+  await expect(coach).toContainText("5 / 7");
+  expect(calls).toBe(1);
+  await p.getByRole("checkbox", { name: "客户需求" }).check();
+  p.once("dialog", (d) => d.dismiss());
+  await click("下一步");
+  await expect(button(p, "采纳所选 1 项")).toBeVisible();
+  await click("采纳所选 1 项");
+  await expect(coach).toContainText("6 / 7");
+  await click("暂停");
+  await click("我的项目");
+  await p.getByLabel("新项目名称").fill("项目乙");
+  await click("创建项目");
+  await expect(p.getByRole("heading", { name: "项目乙" })).toBeVisible();
+  await expect(coach).toContainText("项目甲");
+  await click("继续实操");
+  await expect(p.getByRole("heading", { name: "项目甲" })).toBeVisible();
+  await expect(coach).toContainText("6 / 7");
+  expect(calls).toBe(1);
+});

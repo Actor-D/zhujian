@@ -68,6 +68,7 @@ export function Analysis({
       <div className="studio-row">
         <h2>全项目分析</h2>
         <Button
+          variant={preview ? "outline" : "default"}
           disabled={busy}
           onClick={() => (p.materials.length ? analyze(p) : go("拜访材料"))}
         >
@@ -81,7 +82,8 @@ export function Analysis({
         </Button>
       </div>
       <p>
-        将当前项目卡、任务与全部 {p.materials.length} 份校对后的材料发送至
+        点击分析会将当前项目卡、任务与全部 {p.materials.length}{" "}
+        份校对后的材料发送至
         DeepSeek。会消耗模型额度，新结果会替换上次未采纳的建议。
       </p>
       {preview && (
@@ -91,9 +93,13 @@ export function Analysis({
             使用预设内容练习对照原文和采纳建议。预设报告只展示示例中的信息。
           </p>
           <Button
-            variant="outline"
             disabled={busy}
-            onClick={() => save({ ...p, pending: preview }).catch(() => {})}
+            onClick={() =>
+              save({
+                ...p,
+                pending: { ...preview, time: new Date().toISOString() },
+              }).catch(() => {})
+            }
           >
             载入练习报告
           </Button>
@@ -123,7 +129,9 @@ export function Analysis({
               <Sources p={p} refs={risk.refs} />
             </div>
           ))}
-          <h3>项目卡建议</h3>
+          <h3 data-dirty={fields.length || tasks.length ? "yes" : "no"}>
+            项目卡建议
+          </h3>
           {p.pending && (
             <p>
               逐条打开引用核实，勾选才会写入。未选字段、已有任务与手改草稿保留。

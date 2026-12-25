@@ -12,43 +12,13 @@ function MaterialTips({
   insert: (m: Material) => void;
 }) {
   const [note, set] = useState("");
-  return (
-    <details className="material-tips" open={practice || undefined}>
-      <summary>怎样写一份有用的记录？查看模板与行业示例</summary>
-      <p>
-        可以直接粘贴原话，模板只用于查漏。分清对方说了什么、你怎么判断、还有什么待确认。
-      </p>
-      <div className="studio-pair">
-        <div>
-          <b>信息不足</b>
-          <p>客户想换设备，周四给他。</p>
-        </div>
-        <div>
-          <b>便于核对</b>
-          <p>{samples[0].text}</p>
-        </div>
-      </div>
-      <details>
-        <summary>通用沟通记录模板</summary>
-        <p>{template}</p>
-        <Button
-          variant="outline"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(template);
-              set("已复制，请删除未填写的行。");
-            } catch {
-              set("请选中上面的模板手动复制。");
-            }
-          }}
-        >
-          复制空白模板
-        </Button>{" "}
-        <small role="status">{note}</small>
-      </details>
+  const choices = (
+    <div className="sample-list">
       <b>虚构练习材料</b>
       <p>
-        选择一份加入待校对区，不会自动保存。请使用单独的练习项目，避免和客户资料混用。
+        {practice
+          ? "选一份加入待校对区，不会自动保存。"
+          : "请使用单独的练习项目，避免和客户资料混用。"}
       </p>
       <div className="studio-actions">
         {samples.map((s) => (
@@ -67,7 +37,51 @@ function MaterialTips({
           </Button>
         ))}
       </div>
-    </details>
+    </div>
+  );
+  return (
+    <>
+      {practice && choices}
+      <details className="material-tips">
+        <summary>
+          {practice
+            ? "查看通用记录模板和填写示范"
+            : "怎样写一份有用的记录？查看模板与行业示例"}
+        </summary>
+        <p>
+          可以直接粘贴原话，模板只用于查漏。分清对方说了什么、你怎么判断、还有什么待确认。
+        </p>
+        <div className="studio-pair">
+          <div>
+            <b>信息不足</b>
+            <p>客户想换设备，周四给他。</p>
+          </div>
+          <div>
+            <b>便于核对</b>
+            <p>{samples[0].text}</p>
+          </div>
+        </div>
+        <details>
+          <summary>通用沟通记录模板</summary>
+          <p>{template}</p>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(template);
+                set("已复制，请删除未填写的行。");
+              } catch {
+                set("请选中上面的模板手动复制。");
+              }
+            }}
+          >
+            复制空白模板
+          </Button>{" "}
+          <small role="status">{note}</small>
+        </details>
+        {!practice && choices}
+      </details>
+    </>
   );
 }
 function Clues({ row }: { row: Material }) {
@@ -185,18 +199,27 @@ export function Materials({
       show("");
     }
   }
+  const tips = (
+    <MaterialTips
+      practice={practice}
+      insert={(m) => {
+        set((prev) => [...prev, m]);
+        requestAnimationFrame(() =>
+          document.getElementById("entry-" + m.id)?.focus(),
+        );
+      }}
+    />
+  );
   return (
     <>
       <h2 data-dirty={rows.length || progress ? "yes" : "no"}>导入拜访材料</h2>
+      {practice && tips}
       <p>
         支持微信文本、TXT、Markdown、Word（.docx）、PDF、图片和录音。每个文件最多
         16
         MB。文件在本机解析，原附件请自行保留。按项目分开导入，仅使用虚构或获授权的脱敏材料。
       </p>
-      <MaterialTips
-        practice={practice}
-        insert={(m) => set((prev) => [...prev, m])}
-      />
+      {!practice && tips}
       <label className="studio-upload">
         <Upload size={20} />
         选择一个或多个文件
@@ -237,7 +260,13 @@ export function Materials({
             prev.map((r) => (r.id === m.id ? { ...r, ...change } : r)),
           );
         return (
-          <fieldset disabled={!!progress} className="studio-edit" key={m.id}>
+          <fieldset
+            disabled={!!progress}
+            className="studio-edit"
+            key={m.id}
+            id={"entry-" + m.id}
+            tabIndex={-1}
+          >
             <div className="studio-row">
               <h3>待校对 · {i + 1}</h3>
               <button
