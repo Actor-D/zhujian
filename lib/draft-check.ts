@@ -1,3 +1,4 @@
+import { abbrAmount, COLLOQUIAL_PROMISE } from "./rules.ts";
 import { commitmentIssues } from "./commitments.ts";
 import { completionIssues, type Sources } from "./completion.ts";
 import type { Audit } from "./visit-ai.ts";
@@ -40,9 +41,10 @@ export function scanDraft(
     )
       add("可能披露内部商务信息", "删去内部数据，改为对外确认口径。");
     if (
-      /(?:一定|保证|确保|承诺|肯定|百分之百|100%).{0,16}(?:完成|免费|到货|交付|解决|清理|清干净|上线|通过|无故障|发货)/.test(
+      (/(?:一定|保证|确保|承诺|肯定|百分之百|100%).{0,16}(?:完成|免费|到货|交付|解决|清理|清干净|上线|通过|无故障|发货)/.test(
         phrase,
-      ) &&
+      ) ||
+        COLLOQUIAL_PROMISE.test(phrase)) &&
       !/(?:不能|无法|尚未|不|未|暂不)(?:作出)?(?:保证|确保|承诺|一定|肯定)/.test(
         phrase,
       )
@@ -58,7 +60,8 @@ export function scanDraft(
     if (
       /[¥￥]\s*\d|[\d一二三四五六七八九十百千]+\s*(?:元|万)|(?:预算|报价|价格).{0,6}\d/.test(
         phrase,
-      )
+      ) ||
+      abbrAmount(phrase)
     )
       add("出现具体金额", "核对审批记录及收件人权限。", "review");
   }

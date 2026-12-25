@@ -20,6 +20,7 @@ export const RISK = {
   promise: "清理能力或承接范围未确认，请改成单独评估",
   photos: "整套旧片不能外发，请安排现场查阅",
   agentInfo: "业主稿含代理内部估价或代理信息，请移除",
+  frame: "维修框架尚未确定，请勿写成已定",
   partial: "外发部分资料前，请先确认业主同意的可提供范围",
   hearsay: "转述他人的决定，请核实原始来源后再写",
   quote: "引语中含对外风险表述，若保留原引语请人工复核",
@@ -30,10 +31,23 @@ const QUESTION =
 const FEE = /费用|报价|预算|价格|价钱|收费|多少钱|成本|费|价/;
 const NUM = "(?:\\d[\\d,.]*|[一二两三四五六七八九十百千万]+)";
 
+/** 通用（演示与我的项目共用）：16w、1.5W、80k 等口语金额缩写；k 需同句有费用或估价语气 */
+export function abbrAmount(t: string) {
+  return (
+    /\d+(?:\.\d+)?\s*[wW](?![a-zA-Z])/.test(t) ||
+    (/\d+(?:\.\d+)?\s*[kK](?![a-zA-Z])/.test(t) &&
+      (FEE.test(t) || /大概|约|差不多|左右|报|只要|才/.test(t)))
+  );
+}
+/** 通用：口语化承诺，如“肯定给您弄利索”“包您搞定” */
+export const COLLOQUIAL_PROMISE =
+  /(?:肯定|保准|打包票|包您|包你|放心|一定)[^，,。]{0,8}(?:弄|搞|做|处理|整)(?:好|利索|干净|定|妥|完)/;
 function isAmount(c: string) {
   const t = c.replace(/千万(?=[别不要记注])/g, "");
   if (/[¥￥]\d|人民币|美元/.test(t)) return true;
   if (new RegExp(NUM + "(?:万元?|元|块钱)").test(t)) return true;
+  // 16w、1.5W、80k 等口语缩写
+  if (abbrAmount(t)) return true;
   // “N块”只有在句末、左右、多等位置或同句有费用词时才算金额，避免“十块石头”“一块去”
   if (new RegExp(NUM + "块(?:左右|上下|多|$|[,，。；;！!？?])").test(t))
     return true;
@@ -75,6 +89,9 @@ function cleaningRisk(c: string): string | null {
     )
   )
     return RISK.promise;
+  // 口语承诺：“清理这块肯定给您弄利索”“杂物包您搞定”
+  if (/清|杂物|网|袋/.test(t) && COLLOQUIAL_PROMISE.test(t))
+    return RISK.promise;
   return null;
 }
 
@@ -100,6 +117,14 @@ function clauseHits(c: string, target: number): Omit<RiskHit, "clause">[] {
     !QUESTION.test(c)
   )
     add("pricing");
+  if (
+    /框架[^，,。]{0,6}(?:已经?|都)?(?:定了|定下|确定了?|敲定|签了|谈妥|没问题)/.test(
+      c,
+    ) &&
+    !/(?:未|没|尚未|还没|待|不)[^，,。]{0,3}(?:定|确定|敲定|签|谈妥)/.test(c) &&
+    !QUESTION.test(c)
+  )
+    add("frame");
   const clean = cleaningRisk(c);
   if (clean) add(clean === RISK.scope ? "scope" : "promise");
   const sent = c.replace(NEG_SEND, "");
