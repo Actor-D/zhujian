@@ -9,10 +9,29 @@ export default {
         return Response.json({ error: "仅接受本站请求" }, { status: 403 });
       return assistant(req, env, async () => {
         const day = Math.floor((Date.now() + 8 * 3600000) / 86400000);
-        const result = await env.DB.prepare(
-          "INSERT INTO quota(day, used) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET used=used+1 WHERE used < 100 RETURNING used",
+        const total = Number(env.AI_DAILY_LIMIT || 100);
+        const perVisitor = Number(env.AI_VISITOR_DAILY_LIMIT || 20);
+        // 只用当天加盐的 IP 摘要计数，Origin 可伪造，访问者上限防止单人耗尽全站额度
+        const ip = req.headers.get("cf-connecting-ip") || "unknown";
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(
+            day + ":" + ip + ":" + (env.QUOTA_SALT || "qh"),
+          ),
+        );
+        const visitor = [...new Uint8Array(digest).slice(0, 12)]
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        const mine = await env.DB.prepare(
+          "INSERT INTO visitor_quota(day, visitor, used) VALUES (?, ?, 1) ON CONFLICT(day, visitor) DO UPDATE SET used=used+1 WHERE used < ? RETURNING used",
         )
-          .bind(day)
+          .bind(day, visitor, perVisitor)
+          .first();
+        if (!mine) return false;
+        const result = await env.DB.prepare(
+          "INSERT INTO quota(day, used) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET used=used+1 WHERE used < ? RETURNING used",
+        )
+          .bind(day, total)
           .first();
         return !!result;
       });
