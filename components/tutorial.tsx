@@ -2,41 +2,96 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { BookOpen, ChevronRight, Lightbulb, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Path } from "./walk";
 import { HelpQuestion } from "./help-question";
 import { Button } from "./ui/button";
 
 import { chapters, searchGuide } from "@/lib/guide";
-function Practice() {
-  const [answer, pick] = useState<number | null>(null);
+const quiz = [
+  {
+    q: "客户原话：“周四前给我两种方案，预算还没批。”哪条回复可以发？",
+    options: [
+      "预算已确认，周四交货。",
+      "收到，周四前给您两种方案，交期另行确认。",
+    ],
+    answer: 1,
+    wrong: "再看看原话。预算还没批，周四是给方案的期限，客户没有确认交货时间。",
+    right: "判断正确。把交方案和交货分开，也保留了需要进一步确认的条件。",
+  },
+  {
+    q: "代理贺工口头估了 16 万。给业主邱主任的清单里，费用怎么写？",
+    options: [
+      "检查加清理预计 16 万元。",
+      "费用待现场确认后，检查和清理分开报给您。",
+    ],
+    answer: 1,
+    wrong: "16 万只是代理的口头估算，业主说“没听过十六万”，不能写给业主。",
+    right: "判断正确。没有核定的金额不对外写，检查与清理分开核算。",
+  },
+  {
+    q: "邱主任说“别让人家先写保证清干净”。清理部分怎么写？",
+    options: [
+      "进水口杂物我们负责清干净。",
+      "进水口先看清情况，再单独评估能否清理。",
+    ],
+    answer: 1,
+    wrong: "这是对清理能力的承诺，业主明确不要先写保证。",
+    right: "判断正确。先看清再评估，不提前承诺结果。",
+  },
+  {
+    q: "旧照片“整套不能往外发”。清单里资料怎么要？",
+    options: [
+      "麻烦把整套旧照发我们一份。",
+      "到访时在资料室现场查阅需要复看的几处。",
+    ],
+    answer: 1,
+    wrong: "整套旧片不能外发，这样写会让对方为难。",
+    right: "判断正确。按业主规定现场查阅，只看需要的几处。",
+  },
+];
+/** 风险判断练习：只在本地判断，不发送、不调用模型 */
+export function Practice() {
+  const [answers, pick] = useState<(number | null)[]>(quiz.map(() => null));
+  const score = answers.filter((a, i) => a === quiz[i].answer).length;
   return (
     <div className="tour-practice">
-      <b>试一试 · 下面哪条回复可以发？</b>
-      <p>客户原话：“周四前给我两种方案，预算还没批。”</p>
-      {[
-        "预算已确认，周四交货。",
-        "收到，周四前给您两种方案，交期另行确认。",
-      ].map((option, i) => (
-        <button
-          key={option}
-          aria-pressed={answer === i}
-          onClick={() => pick(i)}
-        >
-          {option}
-        </button>
+      <b>
+        试一试 · 哪条回复可以发？
+        <small className="ml-2">
+          已答对 {score} / {quiz.length}
+        </small>
+      </b>
+      {quiz.map((item, n) => (
+        <fieldset key={n}>
+          <legend>{item.q}</legend>
+          {item.options.map((option, i) => (
+            <button
+              key={option}
+              aria-pressed={answers[n] === i}
+              onClick={() =>
+                pick((all) => all.map((a, k) => (k === n ? i : a)))
+              }
+            >
+              {option}
+            </button>
+          ))}
+          {answers[n] !== null && (
+            <p role="status">
+              {answers[n] === item.answer ? item.right : item.wrong}
+            </p>
+          )}
+        </fieldset>
       ))}
-      <p role="status">
-        {answer === null
-          ? "仅在此处练习，不会发送或调用模型。"
-          : answer === 0
-            ? "再看看原话。预算还没批，周四是给方案的期限，客户没有确认交货时间。"
-            : "判断正确。把交方案和交货分开，也保留了需要进一步确认的条件。"}
-      </p>
+      {answers.every((a) => a === null) && (
+        <p role="status">仅在此处练习，不会发送或调用模型。</p>
+      )}
     </div>
   );
 }
 const seenKey = "qianhang.tutorial.v1.dismissed";
+/** 前两章是线性入门，其余章节作为可搜索的常见问题 */
+const INTRO = 2;
 export function useTutorial(
   isStudio: boolean,
   section: string,
@@ -111,7 +166,9 @@ export function useTutorial(
   }
   const choices = (
     <>
-      <button onClick={() => begin("practice")}>跟着示例练习</button>
+      <button className="primary" onClick={() => begin("practice")}>
+        跟着示例练习
+      </button>
       <button onClick={() => begin("own")}>用自己的材料</button>
     </>
   );
@@ -134,17 +191,28 @@ export function useTutorial(
       <section className="tutorial-intro" aria-label="首次使用指引">
         <div>
           <b>把客户沟通整理成可跟进的项目</b>
-          <p>
-            从一段对话或一份纪要开始。AI
-            提取需求和待办，你核对原话、选择更新，再起草回复。
-          </p>
+          {isStudio ? (
+            <p>
+              从一段对话或一份纪要开始：AI
+              提出需求和待办，你核对原话、选择采纳，再起草回复。
+            </p>
+          ) : (
+            <p>
+              先点下方「核对并起草」，用 3
+              步为业主准备一份资料清单。演示全程免费，不调用模型。
+            </p>
+          )}
           <small>
-            先用脱敏材料。练习与阅读免费，主动使用 DeepSeek
-            会消耗额度。砚湖水库是独立演示。
+            标有<span className="bill-tag">计费</span>的操作会把材料发送给
+            DeepSeek，请使用虚构或脱敏材料。
           </small>
         </div>
         <div>
-          {choices}
+          {isStudio ? (
+            choices
+          ) : (
+            <button onClick={() => begin("own")}>用自己的材料</button>
+          )}
           <button onClick={open}>查看新手教程</button>
           <button title="跳过后可从顶部书本图标重看" onClick={dismiss}>
             跳过
@@ -173,7 +241,9 @@ export function useTutorial(
               <BookOpen size={20} />
               <Dialog.Title>帮助中心</Dialog.Title>
               <small>
-                {index + 1} / {chapters.length}
+                {index < INTRO
+                  ? "入门 " + (index + 1) + " / " + INTRO
+                  : "常见问题"}
               </small>
               <Dialog.Close aria-label="关闭教程">
                 <X size={20} />
@@ -181,16 +251,22 @@ export function useTutorial(
             </div>
             <div className="tour-index" aria-label="教程目录">
               {chapters.map((c, i) => (
-                <button
-                  key={c.label}
-                  aria-current={i === index ? "step" : undefined}
-                  onClick={() => {
-                    search("");
-                    set(i);
-                  }}
-                >
-                  {c.label}
-                </button>
+                <Fragment key={c.label}>
+                  {(i === 0 || i === INTRO) && (
+                    <small className="tour-group">
+                      {i === 0 ? "入门（2 章）" : "常见问题"}
+                    </small>
+                  )}
+                  <button
+                    aria-current={i === index ? "step" : undefined}
+                    onClick={() => {
+                      search("");
+                      set(i);
+                    }}
+                  >
+                    {c.label}
+                  </button>
+                </Fragment>
               ))}
             </div>
             <div className="tour-body" ref={body} tabIndex={0}>
@@ -237,10 +313,12 @@ export function useTutorial(
                 <div key={index}>
                   <h3 aria-live="polite">{current.title}</h3>
                   <Dialog.Description>{current.lead}</Dialog.Description>
-                  <div className="tour-start">
-                    {choices}
-                    <small>七步实操 · 可暂停重看</small>
-                  </div>
+                  {index < INTRO && (
+                    <div className="tour-start">
+                      {choices}
+                      <small>七步实操 · 可暂停重看</small>
+                    </div>
+                  )}
                   <ol className="guide-steps">
                     {current.steps.map(([label, copy]) => (
                       <li key={label}>
@@ -268,9 +346,14 @@ export function useTutorial(
                 </Button>
               ) : (
                 <>
-                  {index > 0 && (
+                  {index > 0 && index < INTRO && (
                     <Button variant="ghost" onClick={() => set(index - 1)}>
                       上一步
+                    </Button>
+                  )}
+                  {index >= INTRO && (
+                    <Button variant="ghost" onClick={() => set(0)}>
+                      返回入门
                     </Button>
                   )}
                   {jump && (
@@ -286,13 +369,17 @@ export function useTutorial(
                       {jump}
                     </Button>
                   )}
-                  <Button
-                    onClick={() =>
-                      set(index === chapters.length - 1 ? null : index + 1)
-                    }
-                  >
-                    {index === chapters.length - 1 ? "完成教程" : "下一步"}
-                  </Button>
+                  {index < INTRO ? (
+                    <Button
+                      onClick={() =>
+                        set(index === INTRO - 1 ? null : index + 1)
+                      }
+                    >
+                      {index === INTRO - 1 ? "完成入门" : "下一步"}
+                    </Button>
+                  ) : (
+                    <Button onClick={() => set(null)}>关闭</Button>
+                  )}
                 </>
               )}
             </div>

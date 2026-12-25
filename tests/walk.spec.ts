@@ -9,7 +9,8 @@ test("跨行业七步免费实操可暂停、刷新、查证、选择采纳和�
     calls++;
     return r.abort();
   });
-  await p.goto("/");
+  // 演示首页只保留“核对并起草”一个主按钮，示例练习从我的项目进入
+  await p.goto("/#projects");
   const click = (s: string) => button(p, s).click();
   const coach = p.getByLabel("实操引导");
   await click("跟着示例练习");
@@ -75,6 +76,7 @@ test("移动端用自己的材料，跳步保护未保存内容，退出后可�
   await p.getByLabel("搜索帮助").fill("录音 PDF");
   await p.getByRole("button", { name: /拜访材料.*把一次/ }).click();
   await expect(p.getByRole("dialog")).toContainText("逐份校对");
+  await click("返回入门");
   await click("跟着示例练习");
   await expect(p.getByLabel("实操引导")).toContainText("1 / 7");
 });

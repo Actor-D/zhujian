@@ -25,17 +25,24 @@ test("从完整版进入，逐章阅读与风险练习不调用模型", async ({
   await button(p, "查看新手教程").click();
   const dialog = p.getByRole("dialog");
   await expect(dialog).toContainText("选择一次练习");
+  await expect(dialog).toContainText("入门 2 / 2");
   await button(p, "上一步").click();
-  for (let i = 1; i <= 8; i++) {
-    await expect(dialog).toContainText(i + " / 8");
-    if (i === 7) {
-      await dialog.getByText("预算已确认，周四交货。").click();
-      await expect(dialog).toContainText("再看看原话");
-      await dialog.getByText(/收到，周四前/).click();
-      await expect(dialog).toContainText("判断正确");
-    }
-    await button(p, i === 8 ? "完成教程" : "下一步").click();
-  }
+  await expect(dialog).toContainText("入门 1 / 2");
+  await button(p, "下一步").click();
+  await button(p, "完成入门").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(button(p, "使用教程")).toBeFocused();
+  // 其余章节作为常见问题，从目录打开；风险练习为多题
+  await button(p, "使用教程").click();
+  await dialog.getByRole("button", { name: "风险与费用", exact: true }).click();
+  await expect(dialog.locator(".tour-top")).toContainText("常见问题");
+  await dialog.getByText("预算已确认，周四交货。").click();
+  await expect(dialog).toContainText("再看看原话");
+  await dialog.getByText(/收到，周四前/).click();
+  await expect(dialog).toContainText("判断正确");
+  await dialog.getByText("费用待现场确认后，检查和清理分开报给您。").click();
+  await expect(dialog).toContainText("已答对 2 / 4");
+  await button(p, "关闭").click();
   await expect(dialog).toHaveCount(0);
   await expect(button(p, "使用教程")).toBeFocused();
   expect(calls).toBe(0);
@@ -54,7 +61,7 @@ test("教程定位到当前模块，未保存内容受保护", async ({ page: p 
   await p.getByLabel("材料正文").fill("待核对文本");
   await button(p, "使用教程").click();
   await expect(dialog).toContainText("逐份校对");
-  await button(p, "下一步").click();
+  await dialog.getByRole("button", { name: "全项目分析", exact: true }).click();
   p.once("dialog", (d) => d.dismiss());
   await button(p, "前往全项目分析").click();
   await expect(dialog).toBeVisible();

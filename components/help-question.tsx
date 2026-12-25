@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { Bill } from "./ui/bill";
 import { chapters } from "@/lib/guide";
 import { Button } from "./ui/button";
 type Answer = { answer: string; chapter?: string; quote?: string };
@@ -52,8 +53,13 @@ export function HelpQuestion({ select }: { select: (i: number) => void }) {
           show(undefined);
         }}
       />
-      <Button disabled={!question.trim() || busy} onClick={ask}>
+      <Button
+        variant="outline"
+        disabled={!question.trim() || busy}
+        onClick={ask}
+      >
         {busy ? "正在查阅教程…" : "提交咨询"}
+        {!busy && <Bill />}
       </Button>
       <div role="status">
         {answer && (

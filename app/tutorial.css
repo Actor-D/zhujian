@@ -47,7 +47,7 @@
   color: #466064;
   padding: 0 8px;
 }
-.tutorial-intro button:first-child {
+.tutorial-intro button.primary {
   color: white;
   font-weight: 550;
   background: #006d63;
@@ -55,7 +55,7 @@
   padding: 0 12px;
   gap: 4px;
 }
-.tutorial-intro button:first-child:hover {
+.tutorial-intro button.primary:hover {
   background: #075650;
 }
 .tour-practice {
@@ -514,4 +514,45 @@
     margin: 0 0 10px;
     padding-bottom: 9px;
   }
+}
+
+.tour-group {
+  display: block;
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: #3f5f62;
+  font-weight: 650;
+  padding: 12px 15px 4px;
+}
+.tour-practice fieldset {
+  border: 0;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.tour-practice legend {
+  font-size: 14px;
+  color: #1f3c3f;
+  margin-bottom: 6px;
+}
+.bill-tag,
+.free-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  padding: 0 5px;
+  margin: 0 3px;
+  border-radius: 4px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.bill-tag {
+  color: #8a4b00;
+  background: #fff1dc;
+  border: 1px solid #f0cf9c;
+}
+.free-tag {
+  color: #0b5f55;
+  background: #e2f4f0;
+  border: 1px solid #b9e0d8;
 }
