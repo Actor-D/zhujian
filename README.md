@@ -16,7 +16,7 @@
 2. **定写法。** 点「采纳，核对下一项」。比较水池演示和水库现场的条件，选择「先观察，再评估工具」，点「采纳并起草」。
 3. **检查并复制。** 确认收件人是邱主任，检查资料室要找哪些图、运行班要指认哪些点、谁来对接。点「复制正文」只会复制草稿，不会发送微信或完成任务。
 
-想试试出错时会发生什么？在草稿中追加“水深16米，16万包清干净”。页面会分别指出水深、金额和清理承诺的问题，并暂停一键复制。点「撤销更改」恢复原稿。
+**试试复制前的检查。** 在业主草稿末尾另起一行，写入“进水口那团东西我们这趟就帮您弄走。”页面会标出这句承诺，暂停一键复制。点「撤销更改」恢复原稿后，「复制正文」重新可用。
 
 [核对原话](docs/screens/review.png) · [查看成稿](docs/screens/draft.png) · [手机首页](docs/screens/mobile.png) · [手机草稿](docs/screens/mobile-draft.png)
 
@@ -46,12 +46,12 @@
 
 ## 验证与运行
 
-[产品版本 74343a8](https://github.com/Actor-D/zhujian/commit/74343a8e3088b39e43a06fc8666c56c0c8164d9e) 通过 67 项单元测试和 48 项 Chrome 端到端测试。另用虚构材料完成 8 次线上 DeepSeek 调用，覆盖 7 类任务。[查看失败样例、修复和复测结果](docs/development.md)
+[产品版本 20b5526](https://github.com/Actor-D/zhujian/commit/20b552608ee02358ab555902369977b1503afd1c) 通过 69 项单元测试和 49 项 Chrome 端到端测试。业主稿和代理稿都检查了“帮您弄走”和“打捞由我们负责”两类承诺，也验证了询问、否定和仅负责评估的写法。此前的 8 次线上 DeepSeek 调用覆盖 7 类任务，使用虚构材料。[查看迭代案例与复测记录](docs/development.md)
 
 <details>
 <summary>本地启动、模型配置与部署</summary>
 
-使用 Node.js 24 和 npm。前端采用 Next.js App Router、TypeScript、Tailwind CSS 和 Radix UI。请保留 `docs/prototypes/v2/` 中页面引用的素材。
+使用 Node.js 24 和 npm。前端采用 Next.js App Router、TypeScript、Tailwind CSS 和 Radix UI。首页使用压缩后的 [WebP 素材](components/overview.webp)，[原型图](docs/prototypes/v2/README.md)保留在设计记录中。
 
 ```sh
 npm ci
