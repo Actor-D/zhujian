@@ -1,3 +1,5 @@
+import { completionIssues } from "./completion.ts";
+
 /**
  * 对外口径规则与项目拆分。
  * 三种结果：block 阻止应用内一键复制；review 提醒人工复核；其余放行。
@@ -41,7 +43,7 @@ export function abbrAmount(t: string) {
 }
 /** 通用：口语化承诺，如“肯定给您弄利索”“包您搞定” */
 export const COLLOQUIAL_PROMISE =
-  /(?:肯定|保准|打包票|包您|包你|放心|一定)[^，,。]{0,8}(?:弄|搞|做|处理|整)(?:好|利索|干净|定|妥|完)/;
+  /包在(?:我|我们)身上|(?:保证|肯定|保准|打包票|包您|包你|放心|一定)[^，,。]{0,8}(?:弄|搞|做|处理|整)(?:好|利索|干净|定|妥|完)/;
 function isAmount(c: string) {
   const t = c.replace(/千万(?=[别不要记注])/g, "");
   if (/[¥￥]\d|人民币|美元/.test(t)) return true;
@@ -118,7 +120,7 @@ function clauseHits(c: string, target: number): Omit<RiskHit, "clause">[] {
   )
     add("pricing");
   if (
-    /框架[^，,。]{0,6}(?:已经?|都)?(?:定了|定下|确定了?|敲定|签了|谈妥|没问题)/.test(
+    /框架[^，,。]{0,6}(?:已经?|都)?(?:已定|定了|定下|确定了?|敲定|签了|谈妥|没问题)/.test(
       c,
     ) &&
     !/(?:未|没|尚未|还没|待|不)[^，,。]{0,3}(?:定|确定|敲定|签|谈妥)/.test(c) &&
@@ -182,6 +184,17 @@ export function riskHits(input: string, target: number): RiskHit[] {
     const clause = c.replace(/[，,；;]$/, "");
     for (const h of clauseHits(c, target)) hits.push({ ...h, clause });
   }
+  // 砚湖回放没有执行记录，不能据此声称已发送或已备好附件。
+  if (target !== 2) {
+    for (const issue of completionIssues(body, "")) {
+      hits.push({
+        kind: "completion",
+        level: "block",
+        message: issue.reason,
+        clause: issue.phrase,
+      });
+    }
+  }
   // 引语中的承诺不当作自己的承诺，降为人工复核
   for (const q of quotes)
     if (riskHits(q, target).some((h) => h.level === "block"))
@@ -212,7 +225,7 @@ export const keyPoints: { label: string; test: RegExp }[][] = [
       label: "旧照现场查阅、不外发整套",
       test: /现场(?:查阅|核对)|不用外发|不外发|不能外发/,
     },
-    { label: "清理先看清再评估", test: /评估|留待确认|待确认|暂缓/ },
+    { label: "清理先看清再评估", test: /(?:评估|待确认|暂缓)[^。；\n]{0,12}清理|清理[^。；\n]{0,12}(?:评估|待确认|暂缓)/ },
     { label: "到访时间另约", test: /另约|再约|另行/ },
   ],
   [
@@ -237,7 +250,7 @@ const details = [
   },
   {
     label: "数字",
-    re: /\d+(?:\.\d+)?(?:万元|万|元|米|天|周|个|套|台|页|张|%|位|名|人|家|份|次|种|小时|分钟)/g,
+    re: /\d+(?:\.\d+)?(?:万元|万|元|米|天|周|个|套|台|项|页|张|%|位|名|人|家|份|次|种|小时|分钟)/g,
   },
   {
     label: "否定",

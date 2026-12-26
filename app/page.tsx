@@ -58,7 +58,7 @@ function Demo({ projects, walk }: { projects: () => void; walk: Walk }) {
     false,
     "砚湖演示",
     (label) => {
-      if (label === "砚湖演示") w.jump("photos");
+      if (label === "砚湖演示") w.startReview();
       else projects();
       return true;
     },

@@ -54,7 +54,7 @@ export function Draft() {
         <p className="text-[13px] mt-2" data-testid="draft-status">
           草稿状态：{w.draftStatus()}
           {w.draftStatus() === "默认稿，尚未核对" && (
-            <button className="link ml-2" onClick={() => w.jump("photos")}>
+            <button className="link ml-2" onClick={() => w.startReview()}>
               先核对
             </button>
           )}
@@ -172,7 +172,14 @@ export function Draft() {
         </details>
       )}
       <div className="foot">
-        <small>尚未发送</small>
+        <small>
+          尚未发送
+          {w.missing.length > 0 && (
+            <span className="missing-note" role="status">
+              请核对缺少的内容：{w.missing.join("、")}
+            </span>
+          )}
+        </small>
         <Button variant="outline" onClick={() => w.popup("微信预览")}>
           预览
         </Button>

@@ -20,10 +20,7 @@ import {
   riskHits,
   format,
   options,
-  draft,
-  initialDrafts,
   keyPoints,
-  missingPoints,
   people,
 } from "@/lib/project";
 function Citation({ id, label }: { id: string; label?: string }) {
@@ -147,7 +144,7 @@ function Insights() {
           <ArrowRight />
         </Button>
         {step === 1 && (
-          <button className="link mt-4" onClick={() => w.jump("photos")}>
+          <button className="link mt-4" onClick={() => w.startReview()}>
             上一步
           </button>
         )}
@@ -244,11 +241,9 @@ function Insights() {
     };
     const blocks = group("block"),
       reviews = group("review");
-    const template = format(
-      w.target === 0 ? draft(...data.choices) : initialDrafts[w.target],
-    );
-    const missing = missingPoints(template, text, w.target);
+    const { template, missing } = w;
     const points = keyPoints[w.target].filter((p) => p.test.test(template));
+    const lost = missing.filter((m) => !points.some((p) => p.label === m));
     return (
       <>
         <small className="block mt-4" data-testid="check-target">
@@ -299,16 +294,14 @@ function Insights() {
             ))}
           </div>
         )}
-        {missing.some((m) => !points.some((p) => p.label === m)) && (
+        {lost.length > 0 && (
           <div className="mt-4" data-testid="lost-details">
             <h3>改动后缺少</h3>
-            {missing
-              .filter((m) => !points.some((p) => p.label === m))
-              .map((m) => (
-                <small key={m} className="block my-1">
-                  ⚠ {m}
-                </small>
-              ))}
+            {lost.map((m) => (
+              <small key={m} className="block my-1">
+                ⚠ {m}
+              </small>
+            ))}
           </div>
         )}
         <small className="block mt-3">
@@ -357,7 +350,7 @@ export function Assistant() {
           <ChevronsLeft />
         </Button>
       </div>
-      <div className="scroll">
+      <div className="scroll" key={w.page === 1 ? w.step : w.page}>
         {(w.page !== 1 || w.chat) && (
           <Tabs
             labels={[
@@ -388,7 +381,9 @@ export function Assistant() {
                 <small>
                   {a.local ? "预置答案 · 不计费" : "DeepSeek · 实时回答"}
                 </small>
-                <p className="whitespace-pre-line">{a.answer}</p>
+                {a.points?.[0]?.text !== a.answer && (
+                  <p className="whitespace-pre-line">{a.answer}</p>
+                )}
                 {a.points?.map((pt, k) => (
                   <div key={k} className="my-2 text-[13px]" data-kind={pt.kind}>
                     <span className="tag mr-1">
@@ -418,7 +413,11 @@ export function Assistant() {
           </>
         )}
       </div>
-      <div className="bottomchat">
+      <div
+        className={
+          w.page === 1 && !w.chat ? "bottomchat reviewing" : "bottomchat"
+        }
+      >
         {!w.chat && w.page !== 4 && (
           <button
             className="link suggestion"

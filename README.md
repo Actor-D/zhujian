@@ -4,7 +4,7 @@
 
 ## 砚湖水库演示
 
-**[打开之前发布的在线演示](https://qianhang-zhujian.framedhinny128.chatgpt.site/)**　线上未包含本轮完整版 · [AI 使用与开发过程](docs/development.md)
+**[打开在线演示](https://qianhang-zhujian.framedhinny128.chatgpt.site/)**　[AI 使用与开发过程](docs/development.md)
 
 林可刚结束水库拜访。明天下午要给邱主任一份能直接分工的资料清单，代理贺工另要费用估算。打开项目即可从原话核对、整理草稿，一直做到新增材料后逐项确认变更。
 

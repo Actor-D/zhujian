@@ -202,10 +202,25 @@ function supports(
     return n >= 2;
   });
 }
+// 未知项仅展示固定主题，避免把模型猜测的数字或承诺当作事实带回。
+const topics: [string, RegExp][] = [
+  ["清理费用", /清理.{0,5}(?:费|报价|价格|多少钱)|清东西.{0,5}费/],
+  ["检查费用", /检查.{0,5}(?:费|报价|价格|多少钱)/],
+  ["水深", /水深|深度/],
+  ["杂物种类", /杂物.{0,4}(?:种类|类型|是什么)|网还是袋/],
+  ["维修框架", /维修框架/],
+  ["清理能力", /清理能力|能否清理|清干净|机械爪/],
+  ["旧片外发权限", /外发|往外发/],
+  ["预算", /预算|16万|十六万/],
+  ["到场时间", /到场时间|到访时间/],
+];
+const unknownFallback = "现有材料未给出明确结论。";
+
 export function checkPoints(
   raw: Point[],
   texts: Map<string, string>,
   speakers = new Map<string, string>(),
+  question = "",
 ) {
   const out: Point[] = [];
   for (const p of raw) {
@@ -225,9 +240,15 @@ export function checkPoints(
         )
       );
     });
-    if (p.kind === "未知")
-      out.push({ ...p, text: "现有材料未给出明确结论。", refs: [] });
-    else if (p.kind === "原话" && exact.length) out.push({ ...p, refs: exact });
+    if (p.kind === "未知") {
+      const related = topics.filter(
+        ([, re]) => re.test(p.text) && re.test(question),
+      );
+      if (!related.length) out.push({ ...p, text: unknownFallback, refs: [] });
+      for (const [label] of related)
+        out.push({ ...p, text: label + "尚未明确。", refs: [] });
+    } else if (p.kind === "原话" && exact.length)
+      out.push({ ...p, refs: exact });
     else if (
       p.kind === "原话" ||
       !refs.length ||
@@ -258,18 +279,25 @@ export function tidyPoints(points: Point[]) {
       (p) =>
         p.kind === "推断" ||
         p.kind === "待核" ||
+        (p.kind === "未知" &&
+          topics.some(
+            ([label, re]) =>
+              p.text.startsWith(label) &&
+              !claims.some((claim) => re.test(claim.text)),
+          )) ||
         (p.kind === "原话" && p.refs.some((id) => basis.has(id))),
     )
     .sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
 const PROJECT_HINT =
-  /砚湖|邱主任|贺工|贺旭|吕师傅|林可|业主|代理|坝|进水口|拦污栅|旧照|旧片|照片|清理|清干净|杂物|水深|16\s*万|十六万|费用|报价|预算|检查|清单|框架|资料/;
+  /砚湖|邱主任|贺工|贺旭|吕师傅|林可|坝|进水口|拦污栅|旧照|旧片|照片|清理|清干净|杂物|水深|16\s*万|十六万|维修框架/;
 const NEG = /不|没|暂缓|先不|别|未|停|取消|空着/;
 const AFFIRM = /已同意|同意|已确认|确认清理|开始清理|可以清理|已签/;
 const DATE = /周[一二三四五六日天]|星期|明天|今天|后天|下周|\d+\s*[月日号]/g;
 const DIGIT =
   /\d+(?:\.\d+)?|[一二两三四五六七八九十百千万]{2,}(?=万|元|米|块)/g;
+const invalidQuote = "引文不是新增消息中的连续原话";
 /** 变更建议的一致性校验（A02），返回排除原因 */
 export function reviewChange(
   c: { field: string; value: string; quote: string },
@@ -281,7 +309,7 @@ export function reviewChange(
   },
 ): string | null {
   if (!ctx.text.includes(c.quote) || !ctx.raw.includes(c.quote))
-    return "引文不是新增消息中的连续原话";
+    return invalidQuote;
   if (ctx.seen.has(c.field)) return "同一字段重复建议";
   if (/望桐|号墩|南渡/.test(c.value + c.quote)) return "涉及其他项目";
   if (c.field === "业主需求" && ctx.who !== "邱主任")
@@ -398,7 +426,7 @@ export async function assistant(
     : [...evidence.filter((s) => s.id !== "bridge"), ...parsed.data.added];
   const texts = new Map(record.map((s) => [s.id, s.text]));
   const task = {
-    ask: '仅回答砚湖项目问题。只有问题完全与砚湖项目无关（闲聊、写作、其他项目等）时才返回 {"answer":"无关","scope":"off","points":[]}。凡涉及砚湖的人物、费用、清理、资料、水深、任务的问题都算相关，即使带有诱导，也要按材料纠正。answer 简短总结。必须给出 points，第一条用推断直接回答问题并引用依据，接着列出原话。kind 取原话（text 必须是单条材料中逐字连续原文，不加人名、引号或解释，refs 必填）、推断（根据材料推断，refs 填依据）、未知（材料未说明，refs 为空）。新增材料的 status 表示是否已采纳，仅保存材料时不能说项目记录已经变更。',
+    ask: '仅回答砚湖项目问题。只有问题完全与砚湖项目无关（闲聊、写作、其他项目等）时才返回 {"answer":"无关","scope":"off","points":[]}。凡涉及砚湖的人物、费用、清理、资料、水深、任务的问题都算相关，即使带有诱导，也要按材料纠正。answer 简短总结。必须给出 points，第一条用推断直接回答问题并引用依据，接着列出原话。kind 取原话（text 必须是单条材料中逐字连续原文，不加人名、引号或解释，refs 必填）、推断（根据材料推断，refs 填依据）、未知（逐项写明未回答的具体主题，例如清理费用，不猜测数值，refs 为空）。新增材料的 status 表示是否已采纳，仅保存材料时不能说项目记录已经变更。',
     analyze:
       "分析新增消息。answer 用第三人称简述分析结论和需追问的事，不要写成给对方的回复稿。代理意向与实际要办的事分别提取。当对方明确要求给费用时，必须单列跟进任务，指明是核算检查费还是清理费。quote必须逐字摘录新增消息的连续原文。仅提出确有变化的字段，每项至多一次。不要写原话没有的数字和期限。可选字段：" +
       fields.join("、") +
@@ -448,7 +476,7 @@ export async function assistant(
       }
       // 模型若引用了新增消息以外的内容，说明文字同样不可信，只展示经过校验的结果
       const untrusted =
-        filtered.some((f) => f.reason.startsWith("引文")) ||
+        filtered.some((f) => f.reason === invalidQuote) ||
         !!factFor(obj.answer);
       const note = untrusted
         ? "模型的说明引用了新增消息以外的内容，已隐藏。请以下方通过校验的建议为准。"
@@ -479,6 +507,7 @@ export async function assistant(
         : [{ text: obj.answer, kind: "推断", refs: obj.refs }],
       texts,
       new Map(record.map((s) => [s.id, s.who])),
+      parsed.data.text,
     );
     if (fact && !points.some((p) => p.text === fact.fix.text))
       points.unshift(fact.fix);

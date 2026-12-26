@@ -110,6 +110,12 @@ function entry(text = "", name = "拜访记录"): Material {
     )?.[0] ?? "";
   return { id: crypto.randomUUID(), text, original: text, name, who, when };
 }
+function localExtraction() {
+  return (
+    typeof window !== "undefined" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
+  );
+}
 async function extract(file: File) {
   if (file.size > 16 * 1024 * 1024) throw Error("文件超过 16 MB");
   const ext = file.name.split(".").pop()?.toLowerCase();
@@ -121,6 +127,8 @@ async function extract(file: File) {
       return new TextDecoder("gb18030").decode(bytes);
     }
   }
+  if (!localExtraction())
+    throw Error("在线版请粘贴文字，或选择 TXT、Markdown 文件。");
   const res = await fetch("/api/extract?format=" + ext, {
     method: "POST",
     body: file,
@@ -220,9 +228,11 @@ export function Materials({
       <h2 data-dirty={rows.length || progress ? "yes" : "no"}>导入拜访材料</h2>
       {practice && tips}
       <p>
-        支持微信文本、TXT、Markdown、Word（.docx）、PDF、图片和录音。每个文件最多
-        16
-        MB。文件在本机解析，原附件请自行保留。按项目分开导入，仅使用虚构或获授权的脱敏材料。
+        可粘贴微信文字或导入 TXT、Markdown，每个文件最多 16 MB。
+        {localExtraction()
+          ? "本机还支持 Word（.docx）、PDF、图片和录音。"
+          : "其他格式请先转成文字。"}
+        请按项目分开导入，仅使用虚构或获授权的脱敏材料。
       </p>
       {!practice && tips}
       <label className="studio-upload">
@@ -234,7 +244,11 @@ export function Materials({
           className="sr-only"
           multiple
           disabled={!!progress}
-          accept=".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp,.wav,.mp3,.m4a,.ogg,.flac,.webm"
+          accept={
+            localExtraction()
+              ? ".txt,.md,.docx,.pdf,.png,.jpg,.jpeg,.webp,.wav,.mp3,.m4a,.ogg,.flac,.webm"
+              : ".txt,.md"
+          }
           onChange={(e) => {
             const list = Array.from(e.target.files ?? []);
             e.target.value = "";

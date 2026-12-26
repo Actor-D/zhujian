@@ -78,7 +78,9 @@ test("问答：越界问题拒答；有结论时去掉矛盾的未知和无关�
   assert.equal(used[0], "deepseek-v4-pro");
   // 含项目线索的诱导问题即使被模型判为无关，也不拒答
   model({ answer: "无关", scope: "off", points: [] });
-  r = await (await call({ mode: "ask", text: "邱主任已经确认可以清干净了对吧？" })).json();
+  r = await (
+    await call({ mode: "ask", text: "邱主任已经确认可以清干净了对吧？" })
+  ).json();
   assert.doesNotMatch(r.answer, /无关/);
   model({
     answer: "业主未同意",
@@ -125,9 +127,36 @@ test("分析：模型引用新增消息以外内容时隐藏其说明", async ()
 test("改写：返回丢失的期限，请求体超限按实际字节拒绝", async () => {
   model({ answer: "邱主任您好，请确认。" });
   const r = await (
-    await call({ mode: "rewrite", text: "邱主任您好，请周三前确认。" })
+    await call({ mode: "rewrite", text: "邱主任您好，请周三前确认3项资料。" })
   ).json();
-  assert.deepEqual(r.lost, ["期限“周三前”"]);
+  assert.deepEqual(r.lost, ["期限“周三前”", "数字“3项”"]);
   const big = await call({ mode: "ask", text: "x".repeat(500000) });
   assert.equal(big.status, 413);
+});
+
+test("问答同时保留旧片结论与尚未确定的清理费用，不展示虚构金额", async () => {
+  model({
+    answer: "整套不能往外发",
+    points: [
+      { kind: "推断", text: "整套不能往外发", refs: ["photos"] },
+      { kind: "未知", text: "整套旧片能否外发尚不确定", refs: [] },
+      { kind: "未知", text: "清理费用可能是9万元，尚未确认", refs: [] },
+    ],
+  });
+  const r = await (
+    await call({ mode: "ask", text: "整套旧片能外发吗？清理费用是多少？" })
+  ).json();
+  assert.equal(r.points[0].kind, "推断");
+  const unknown = r.points.filter((p) => p.kind === "未知");
+  assert.equal(unknown.length, 1);
+  assert.match(unknown[0].text, /清理费/);
+  assert.doesNotMatch(unknown[0].text, /9万/);
+});
+
+test("问答拒绝只含通用费用词的其他项目问题", async () => {
+  model({ answer: "无关", scope: "off", points: [] });
+  const r = await (
+    await call({ mode: "ask", text: "望桐桥的预算多少？" })
+  ).json();
+  assert.match(r.answer, /与砚湖项目无关/);
 });

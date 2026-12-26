@@ -93,11 +93,14 @@ test("手机核对路径和窄屏横向溢出", async ({ page: p }) => {
   await p.setViewportSize({ width: 390, height: 844 });
   await shot(p, "mobile");
   await button(p, "核对并起草").click();
-  await button(p, "核对依据").click();
+  await expect(button(p, "采纳，核对下一项")).toBeInViewport();
   // 采纳第一项后抽屉保持打开，直接核对下一项
   await button(p, "采纳，核对下一项").click();
   await button(p, "采纳并起草").click();
   await shot(p, "mobile-draft");
+  const last = p.getByLabel("草稿段落 7");
+  await last.fill((await last.inputValue()).replace("进水口先看清情况，再单独评估能否清理。", ""));
+  await expect(p.locator("main .foot")).toContainText("清理先看清再评估");
   for (const width of [360, 768, 1100]) {
     await p.setViewportSize({ width, height: 800 });
     for (const name of [
@@ -135,6 +138,12 @@ test("QH-01~03 业主与代理收件人下，风险句禁用复制，正常句�
   await button(p, "跟进文案").first().click();
   const copy = p.getByRole("button", { name: /复制正文/ });
   const cases: [string, boolean][] = [
+    ["维修框架已定。", false],
+    ["维修框架还没定。", true],
+    ["清理这块包在我身上，保证搞定。", false],
+    ["我们已准备两种选型对比，请查收附件。", false],
+    ["资料清单昨天已发到您的邮箱。", false],
+    ["资料清单确认后再发给您。", true],
     ["费用三千块左右。", false],
     ["报价包括清理进水口杂物。", false],
     ["请确认水深。我们保证清理干净。", false],

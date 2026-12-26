@@ -6,6 +6,7 @@ import {
   example,
   exampleChanges,
   initialDrafts,
+  missingPoints,
   original,
   format,
   splitProjects,
@@ -279,11 +280,13 @@ export function useWorkspace() {
     remember(null);
     go(4);
   }
+  function startReview(id: "photos" | "clear" = "photos") {
+    jump(id);
+    openPanel();
+  }
   function applyReview() {
     if (!step) {
-      jump("clear");
-      // 手机上采纳第一项后保持抽屉打开，直接核对下一项
-      openPanel();
+      startReview("clear");
       return;
     }
     if (
@@ -634,7 +637,12 @@ export function useWorkspace() {
       popup("采用新稿");
     });
   }
+  const template = format(
+    target === 0 ? draft(...data.choices) : initialDrafts[target],
+  );
   return {
+    template,
+    missing: missingPoints(template, format(data.drafts[target]), target),
     preset,
     draftStatus,
     applyChoices,
@@ -712,6 +720,7 @@ export function useWorkspace() {
     toggle,
     main,
     openPanel,
+    startReview,
     undo: undo
       ? () => {
           set(undo);

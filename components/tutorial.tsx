@@ -190,7 +190,11 @@ export function useTutorial(
     welcome: welcome && (
       <section className="tutorial-intro" aria-label="首次使用指引">
         <div>
-          <b>把客户沟通整理成可跟进的项目</b>
+          <b>
+            {isStudio
+              ? "把客户沟通整理成可跟进的项目"
+              : "你是销售林可，刚结束砚湖水库拜访"}
+          </b>
           {isStudio ? (
             <p>
               从一段对话或一份纪要开始：AI
@@ -198,8 +202,7 @@ export function useTutorial(
             </p>
           ) : (
             <p>
-              先点下方「核对并起草」，用 3
-              步为业主准备一份资料清单。演示全程免费，不调用模型。
+              明天下午前，邱主任要一份能分给同事的资料清单。点「核对并起草」，核对两处原话后即可编辑、复制。全程免费。
             </p>
           )}
           <small>
@@ -254,7 +257,7 @@ export function useTutorial(
                 <Fragment key={c.label}>
                   {(i === 0 || i === INTRO) && (
                     <small className="tour-group">
-                      {i === 0 ? "入门（2 章）" : "常见问题"}
+                      {i === 0 ? "入门（" + INTRO + " 章）" : "常见问题"}
                     </small>
                   )}
                   <button

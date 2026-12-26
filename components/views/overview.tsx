@@ -49,7 +49,7 @@ export function Overview() {
           onClick={() => {
             if (first === 0) {
               if (data.ready) w.compose(0);
-              else w.jump("photos");
+              else w.startReview();
             } else {
               w.selectTask(Math.max(first, 0));
               w.go(3);
@@ -61,7 +61,7 @@ export function Overview() {
         </Button>
         {first === 0 && !data.reviewed && (
           <small className="priority-hint">
-            先核对：旧照怎么拿、清理写不写
+            先确认旧照怎么查、清理能否承诺
           </small>
         )}
       </div>
