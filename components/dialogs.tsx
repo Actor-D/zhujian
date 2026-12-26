@@ -326,7 +326,7 @@ function PreviewRisks() {
         收件人：{people[w.target]} ·{" "}
         {block.length
           ? "未解决风险 " + block.length + " 项，应用内复制已停用"
-          : "未发现阻止复制的风险"}
+          : "未命中拦截规则，请人工复核"}
       </small>
       {block.map((x) => (
         <p key={x} className="warn" data-level="block">

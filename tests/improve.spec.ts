@@ -2,6 +2,31 @@ import { test, expect, type Page } from "@playwright/test";
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 
+test("手机首屏等待脚本加载，主按钮启用后第一次点击就能核对", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 375, height: 667 });
+  let release!: () => void;
+  const scripts = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await p.route("**/_next/static/chunks/**/*.js*", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  const start = button(p, "核对并起草");
+  try {
+    await p.goto("/", { waitUntil: "commit" });
+    await expect(start).toBeVisible();
+    await expect(start).toBeDisabled();
+    await expect(p.getByLabel("首次使用指引")).toBeVisible();
+  } finally {
+    release();
+  }
+  await start.click();
+  await expect(button(p, "采纳，核对下一项")).toBeInViewport();
+});
+
 test("演示首屏只有一个主按钮，内置问题用预置答案且不调用模型", async ({
   page: p,
 }) => {

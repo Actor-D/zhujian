@@ -48,7 +48,9 @@ export default {
     return new Response(
       req.method === "HEAD"
         ? null
-        : Uint8Array.from(atob(file[1]), (c) => c.charCodeAt(0)),
+        : Uint8Array.fromBase64
+          ? Uint8Array.fromBase64(file[1])
+          : Uint8Array.from(atob(file[1]), (c) => c.charCodeAt(0)),
       { headers },
     );
   },

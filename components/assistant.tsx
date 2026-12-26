@@ -3,7 +3,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   AudioLines,
-  CheckCircle2,
+  Circle,
   ChevronsLeft,
   FileText,
   MessageCircle,
@@ -260,17 +260,17 @@ function Insights() {
             。问题句已在正文下方标出。
           </p>
         )}
-        {!blocks.length && (
+        {!blocks.length && !reviews.length && (
           <>
             <h3 className="mt-6">
-              {w.target === 2 ? "内部草稿" : "3 项规则检查通过"}
+              {w.target === 2 ? "内部草稿" : "未命中已知风险规则"}
             </h3>
             {(w.target === 2
               ? ["请核对工具与现场条件"]
-              : ["未要求外发整套旧片", "未发现具体报价", "未发现清理保证"]
+              : ["核对旧照可提供范围", "核对报价依据和收件人", "核实清理条件和框架范围"]
             ).map((x, i) => (
               <div className="checkline" key={x}>
-                <CheckCircle2 size={19} color="#087e70" />
+                <Circle size={16} aria-hidden />
                 <div>
                   <b>{x}</b>
                   <Citation

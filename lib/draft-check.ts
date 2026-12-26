@@ -1,4 +1,9 @@
-import { abbrAmount, COLLOQUIAL_PROMISE } from "./rules.ts";
+import {
+  abbrAmount,
+  clauses,
+  COLLOQUIAL_PROMISE,
+  fieldCommitment,
+} from "./rules.ts";
 import { commitmentIssues } from "./commitments.ts";
 import { completionIssues, type Sources } from "./completion.ts";
 import type { Audit } from "./visit-ai.ts";
@@ -14,9 +19,29 @@ export function externalClaims(
   audience: string,
   sources: Sources,
 ) {
-  return audiences.slice(0, 2).includes(audience)
-    ? [...completionIssues(text, sources), ...commitmentIssues(text, sources)]
-    : [];
+  if (!audiences.slice(0, 2).includes(audience)) return [];
+  const issues = [
+    ...completionIssues(text, sources),
+    ...commitmentIssues(text, sources),
+  ];
+  const parts = clauses(text.replace(/[“"「『][^”"」』]+[”"」』]/g, "Ⓠ"));
+  for (const [i, part] of parts.entries()) {
+    const kind = fieldCommitment(part, parts[i - 1]);
+    if (!kind) continue;
+    issues.push({
+      phrase: part.replace(/[,。;!]$/, ""),
+      level: "block",
+      reason:
+        kind === "frame"
+          ? "把维修框架的适用范围写成了定论"
+          : "对外承诺了现场清理",
+      suggestion:
+        kind === "frame"
+          ? "请先核对框架覆盖的具体项目。"
+          : "请先确认现场条件，再评估清理范围。",
+    });
+  }
+  return issues;
 }
 export function scanDraft(
   text: string,

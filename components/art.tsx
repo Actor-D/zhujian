@@ -1,5 +1,5 @@
-import artwork from "@/docs/prototypes/v2/01-overview.png";
-// The approved artwork is a sprite sheet. Clip just the illustration regions, never UI or text.
+import artwork from "./overview.webp";
+// WebP preserves the five illustration rectangles at their original coordinates in docs/prototypes/v2/01-overview.png.
 export function Art({
   box,
   className = "",

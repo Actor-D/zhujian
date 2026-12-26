@@ -138,6 +138,11 @@ test("QH-01~03 业主与代理收件人下，风险句禁用复制，正常句�
   await button(p, "跟进文案").first().click();
   const copy = p.getByRole("button", { name: /复制正文/ });
   const cases: [string, boolean][] = [
+    ["这次检查和清理我们到现场一并处理。", false],
+    ["维修框架已经确认覆盖本次检查。", false],
+    ["进水口的杂物，我们顺手就处理了。", false],
+    ["请核实维修框架是否覆盖本次检查。", true],
+    ["清理能否一并处理，需现场评估。", true],
     ["维修框架已定。", false],
     ["维修框架还没定。", true],
     ["清理这块包在我身上，保证搞定。", false],
@@ -163,6 +168,7 @@ test("QH-01~03 业主与代理收件人下，风险句禁用复制，正常句�
       if (ok) await expect(copy).toBeEnabled();
       else {
         await expect(copy).toBeDisabled();
+        await expect(p.getByText("未命中已知风险规则")).toHaveCount(0);
         await expect(p.locator("main .warn").first()).toContainText("问题句");
       }
     }
@@ -170,8 +176,12 @@ test("QH-01~03 业主与代理收件人下，风险句禁用复制，正常句�
     await expect(p.locator("main .warn")).toHaveCount(1);
     await expect(p.locator("main .warn")).toContainText("“我们保证清理干净。”");
     await expect(p.locator("main .warn")).not.toContainText("请确认水深");
+    await box.fill("对方说“维修框架已经确认覆盖本次检查。”");
+    await expect(p.getByTestId("check-summary")).toContainText("请复核");
+    await expect(p.getByText("未命中已知风险规则")).toHaveCount(0);
     await box.fill(original);
     await expect(copy).toBeEnabled();
+    await expect(p.getByText("未命中已知风险规则")).toBeVisible();
   }
 });
 test("QH-04 四种选项组合的预览列出全部增删，成稿与预览一致", async ({

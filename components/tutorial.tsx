@@ -99,7 +99,7 @@ export function useTutorial(
   launch: (path: Path) => boolean,
 ) {
   const [query, search] = useState("");
-  const [welcome, show] = useState(false);
+  const [welcome, show] = useState(!isStudio);
   const [step, set] = useState<number | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const jumping = useRef(false);

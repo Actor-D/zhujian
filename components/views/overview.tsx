@@ -46,6 +46,8 @@ export function Overview() {
           {first === 0 && <Steps />}
         </div>
         <Button
+          disabled={!w.loaded}
+          aria-busy={!w.loaded}
           onClick={() => {
             if (first === 0) {
               if (data.ready) w.compose(0);
@@ -61,7 +63,7 @@ export function Overview() {
         </Button>
         {first === 0 && !data.reviewed && (
           <small className="priority-hint">
-            先确认旧照怎么查、清理能否承诺
+            {w.loaded ? "先确认旧照怎么查、清理能否承诺" : "正在加载项目…"}
           </small>
         )}
       </div>

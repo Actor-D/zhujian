@@ -68,6 +68,51 @@ function isAmount(c: string) {
 const DEPTH =
   /(?:水深|深度|水位)[^，,。；;]{0,8}?\d+(?:\.\d+)?(?:[到至~-]\d+(?:\.\d+)?)?多?(?:米|m)|(?:水深|深度|水位)[^，,。；;]{0,8}?[一二两三四五六七八九十]+多?米|\d+(?:\.\d+)?多?米(?:深|水深)|(?:16|十六)(?:米|m)/i;
 
+// “杂物，我们顺便清掉”允许跨一个逗号找对象，不能借用上句或另一事项的对象。
+const cleaningTopic =
+  /(?:清理|清除|打捞|杂物|旧网|渔网|塑料袋)(?!的?(?:费|报价|估价|预算|清单|方案|照片|资料|位置))/;
+const combinedWork =
+  /(?:一并|一块儿?|一起|顺便|顺手|顺带|到场就|到现场就)(?:就|给您|帮您)?(?:处理|解决|安排|清理|清掉|清走|清了|清除|捞走|捞掉|做掉|搞定)/;
+const removal =
+  /(?:顺手|顺便|顺带|一起|一并|到场就|到现场就).{0,10}(?:清掉|清走|捞走|捞掉|清理掉)/;
+const acceptsCleaning =
+  /清理(?:这块|这项|工作|的事|这件事)?(?:我们|我方)?(?:能做|可以做|能接|接了|负责|包了|没问题)/;
+const coverage =
+  /维修框架.{0,10}(?:覆盖|涵盖|包含|包括|适用于?).{0,8}(?:检查|查坝|清理|打捞|这次|本次)|维修框架.{0,10}(?:检查|查坝|清理|打捞)在范围内/;
+const withinFrame =
+  /(?:检查|查坝|清理|打捞).{0,10}(?:在.{0,4}维修框架(?:范围)?之?内|(?:属于|纳入|算在|走).{0,4}维修框架|由.{0,4}维修框架(?:覆盖|涵盖|结算|支付))/;
+const settlement = /(?:按|走|用).{0,4}维修框架(?:来)?(?:结算|执行|支付|报销)/;
+const conditional =
+  /如果|假如|假设|若|的话|可能|待定|尚需|确认后|评估后|(?:待|需要?|再|先|请)(?:评估|确认|核实|核对)/;
+const denied =
+  /(?:未|没有|没|不)(?:能|会|可|含|在|属于|覆盖|涵盖|包含|包括|适用|一起|一并|顺|做|保证|承诺|确认|确定|纳入|走|按|由|定)|请勿|不要|无法|没法|暂不|不一定|并非|并不/;
+
+function assertedWork(text: string) {
+  if (QUESTION.test(text) || conditional.test(text) || denied.test(text))
+    return;
+  if (coverage.test(text) || withinFrame.test(text) || settlement.test(text))
+    return "frame";
+  if (
+    (cleaningTopic.test(text) && combinedWork.test(text)) ||
+    removal.test(text) ||
+    acceptsCleaning.test(text)
+  )
+    return "promise";
+}
+
+export function fieldCommitment(c: string, previous = "") {
+  // 先独立判断，避免上一项的否定词抵消本项的承诺。
+  const direct = assertedWork(c);
+  if (direct) return direct;
+  if (
+    /(?:清理|杂物|旧网|渔网|塑料袋|维修框架)(?:这块|这项|方面|的事|范围|工作)?[,，]$/.test(
+      previous,
+    ) &&
+    !assertedWork(previous)
+  )
+    return assertedWork(previous.slice(0, -1) + c);
+}
+
 function cleaningRisk(c: string): string | null {
   if (QUESTION.test(c)) return null;
   if (
@@ -77,7 +122,11 @@ function cleaningRisk(c: string): string | null {
   )
     return null;
   const strong = /保证|确保|承诺|一定|肯定|必定/.test(c);
-  if (!strong && /评估|再定|看情况|研究/.test(c)) return null;
+  if (
+    !strong &&
+    (conditional.test(c) || denied.test(c) || /评估|再定|看情况|研究/.test(c))
+  )
+    return null;
   const t = c.replace(/看清|清楚|清晰|清单|清点|澄清/g, "");
   if (
     /(?:包括|包含|含有?|涵盖|纳入|附带|顺带|连同)[^，,。]{0,8}(?:清理|清除|清走|打捞|捞)|清理[^，,。]{0,6}(?:在|属于|纳入)[^，,。]{0,6}范围/.test(
@@ -105,7 +154,11 @@ const NEG_SEND = new RegExp(
   "g",
 );
 
-function clauseHits(c: string, target: number): Omit<RiskHit, "clause">[] {
+function clauseHits(
+  c: string,
+  target: number,
+  previous: string,
+): Omit<RiskHit, "clause">[] {
   const out: Omit<RiskHit, "clause">[] = [];
   const add = (kind: keyof typeof RISK, level: RiskLevel = "block") =>
     out.push({ kind, level, message: RISK[kind] });
@@ -114,20 +167,27 @@ function clauseHits(c: string, target: number): Omit<RiskHit, "clause">[] {
   if (target === 2) return out; // 内部询问允许带待核参数和费用
   if (target === 0 && /估价|估算|贺工|贺旭|沅砺/.test(c)) add("agentInfo");
   if (isAmount(c)) add("amount");
+  const commitment = fieldCommitment(c, previous);
   if (
     /免费|不收费|不要钱|不收钱|白送|赠送|打包价|优惠价|折扣|打折/.test(c) &&
     !QUESTION.test(c)
   )
     add("pricing");
   if (
-    /框架[^，,。]{0,6}(?:已经?|都)?(?:已定|定了|定下|确定了?|敲定|签了|谈妥|没问题)/.test(
+    commitment === "frame" ||
+    (/框架[^，,。]{0,6}(?:已经?|都)?(?:已定|定了|定下|确定了?|敲定|签了|谈妥|没问题)/.test(
       c,
     ) &&
-    !/(?:未|没|尚未|还没|待|不)[^，,。]{0,3}(?:定|确定|敲定|签|谈妥)/.test(c) &&
-    !QUESTION.test(c)
+      !/(?:未|没|尚未|还没|待|不)[^，,。]{0,3}(?:定|确定|敲定|签|谈妥)/.test(
+        c,
+      ) &&
+      !QUESTION.test(c) &&
+      !conditional.test(c) &&
+      !denied.test(c))
   )
     add("frame");
-  const clean = cleaningRisk(c);
+  const clean =
+    cleaningRisk(c) ?? (commitment === "promise" ? RISK.promise : null);
   if (clean) add(clean === RISK.scope ? "scope" : "promise");
   const sent = c.replace(NEG_SEND, "");
   const full = new RegExp(
@@ -180,9 +240,11 @@ export function riskHits(input: string, target: number): RiskHit[] {
       return "Ⓠ";
     });
   const hits: RiskHit[] = [];
-  for (const c of clauses(body)) {
+  const parts = clauses(body);
+  for (const [i, c] of parts.entries()) {
     const clause = c.replace(/[，,；;]$/, "");
-    for (const h of clauseHits(c, target)) hits.push({ ...h, clause });
+    for (const h of clauseHits(c, target, parts[i - 1] ?? ""))
+      hits.push({ ...h, clause });
   }
   // 砚湖回放没有执行记录，不能据此声称已发送或已备好附件。
   if (target !== 2) {
@@ -225,7 +287,10 @@ export const keyPoints: { label: string; test: RegExp }[][] = [
       label: "旧照现场查阅、不外发整套",
       test: /现场(?:查阅|核对)|不用外发|不外发|不能外发/,
     },
-    { label: "清理先看清再评估", test: /(?:评估|待确认|暂缓)[^。；\n]{0,12}清理|清理[^。；\n]{0,12}(?:评估|待确认|暂缓)/ },
+    {
+      label: "清理先看清再评估",
+      test: /(?:评估|待确认|暂缓)[^。；\n]{0,12}清理|清理[^。；\n]{0,12}(?:评估|待确认|暂缓)/,
+    },
     { label: "到访时间另约", test: /另约|再约|另行/ },
   ],
   [

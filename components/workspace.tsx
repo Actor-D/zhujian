@@ -16,7 +16,7 @@ import {
   type Change,
 } from "@/lib/project";
 import { taskPlan, type AddedTask } from "@/lib/deadline";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { prepareRequest } from "@/lib/context";
 export const pages = ["项目总览", "拜访材料", "项目卡", "跟进任务", "跟进文案"];
 export type Popup =
@@ -86,37 +86,39 @@ const sourceSchema = z.object({
   at: z.string(),
   who: z.string(),
   text: z.string(),
-  scoped: z.string().optional(),
-  excluded: z.string().optional(),
-  status: z.string().optional(),
+  scoped: z.optional(z.string()),
+  excluded: z.optional(z.string()),
+  status: z.optional(z.string()),
 });
 /** 本地记录结构校验（D02）。旧版数据缺少的字段用默认值补齐 */
 const taskSchema = z.object({
   title: z.string(),
   source: sourceSchema,
-  schedule: z
-    .object({
+  schedule: z.optional(
+    z.object({
       day: z.string(),
       state: z.string(),
-      sourceId: z.string().optional(),
-    })
-    .optional(),
+      sourceId: z.optional(z.string()),
+    }),
+  ),
 });
-const stored = z.object({
-  version: z.number().optional(),
-  values: z.record(z.string(), z.string()).optional(),
-  drafts: z.array(z.array(z.string())).length(3).optional(),
-  done: z.array(z.number()).optional(),
-  ready: z.boolean().optional(),
-  added: z.array(sourceSchema).optional(),
-  history: z.array(z.string()).optional(),
-  choices: z.array(z.number().int().min(0).max(1)).length(2).optional(),
-  work: z.array(taskSchema).optional(),
-  priceUpdate: taskSchema.optional(),
-  reviewed: z.boolean().optional(),
-  applied: z.array(z.number()).nullable().optional(),
-  kept: z.boolean().optional(),
-});
+const stored = z.partial(
+  z.object({
+    version: z.number(),
+    values: z.record(z.string(), z.string()),
+    drafts: z.array(z.array(z.string())).check(z.length(3)),
+    done: z.array(z.number()),
+    ready: z.boolean(),
+    added: z.array(sourceSchema),
+    history: z.array(z.string()),
+    choices: z.array(z.literal([0, 1])).check(z.length(2)),
+    work: z.array(taskSchema),
+    priceUpdate: taskSchema,
+    reviewed: z.boolean(),
+    applied: z.nullable(z.array(z.number())),
+    kept: z.boolean(),
+  }),
+);
 export type DraftStatus =
   | "默认稿，尚未核对"
   | "已按最新选择生成"
@@ -641,6 +643,7 @@ export function useWorkspace() {
     target === 0 ? draft(...data.choices) : initialDrafts[target],
   );
   return {
+    loaded,
     template,
     missing: missingPoints(template, format(data.drafts[target]), target),
     preset,
