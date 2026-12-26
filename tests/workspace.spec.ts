@@ -99,7 +99,12 @@ test("手机核对路径和窄屏横向溢出", async ({ page: p }) => {
   await button(p, "采纳并起草").click();
   await shot(p, "mobile-draft");
   const last = p.getByLabel("草稿段落 7");
-  await last.fill((await last.inputValue()).replace("进水口先看清情况，再单独评估能否清理。", ""));
+  await last.fill(
+    (await last.inputValue()).replace(
+      "进水口先看清情况，再单独评估能否清理。",
+      "",
+    ),
+  );
   await expect(p.locator("main .foot")).toContainText("清理先看清再评估");
   for (const width of [360, 768, 1100]) {
     await p.setViewportSize({ width, height: 800 });
@@ -138,6 +143,11 @@ test("QH-01~03 业主与代理收件人下，风险句禁用复制，正常句�
   await button(p, "跟进文案").first().click();
   const copy = p.getByRole("button", { name: /复制正文/ });
   const cases: [string, boolean][] = [
+    ["进水口那团东西我们这趟就帮您弄走。", false],
+    ["进水口那团东西我们这趟不会帮您弄走。", true],
+    ["坝面检查和进水口打捞这次都由我们负责。", false],
+    ["进水口打捞这次由我们负责评估可行性。", true],
+    ["进水口打捞这次是否由我们负责？", true],
     ["这次检查和清理我们到现场一并处理。", false],
     ["维修框架已经确认覆盖本次检查。", false],
     ["进水口的杂物，我们顺手就处理了。", false],

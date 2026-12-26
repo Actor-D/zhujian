@@ -101,6 +101,49 @@ test("清理和维修框架：拦截隐含的履约承诺，保留询问、否�
     ["维修框架已经确认覆盖本次清理"],
   );
 });
+test("进水口移除承诺与打捞责任：区分承接作业和仅负责评估", () => {
+  for (const text of [
+    "进水口那团东西我们这趟就帮您弄走。",
+    "进水口那团东西，我们这趟就帮您弄走。",
+    "我们到现场就把进水口那团东西弄走。",
+    "这次我们把进水口的杂物弄走。",
+    "坝面检查和进水口打捞这次都由我们负责。",
+    "进水口打捞，这次由我方负责。",
+    "进水口打捞我们来负责。",
+  ]) {
+    for (const target of [0, 1])
+      assert.ok(
+        riskHits(text, target).some(
+          (h) => h.kind === "promise" && h.level === "block",
+        ),
+        text,
+      );
+    for (const audience of ["业主 / 客户", "代理 / 合作方"])
+      assert.ok(
+        scanDraft(text, audience).some((h) => h.level === "block"),
+        text,
+      );
+    assert.deepEqual(kinds(text, 2), [], text);
+    assert.deepEqual(scanDraft(text, "研发团队"), [], text);
+  }
+  for (const text of [
+    "进水口那团东西这趟能帮忙弄走吗？",
+    "进水口那团东西我们这趟不会帮您弄走。",
+    "如果进水口那团东西能弄走，再核算费用。",
+    "进水口那团东西我们这趟先看清楚。",
+    "进水口那团东西，我们到时把旁边的设备移走。",
+    "会议室那团东西我们这趟就帮您弄走。",
+    "进水口打捞这次是否由我们负责？",
+    "坝面检查和进水口打捞这次不由我们负责。",
+    "进水口打捞这次由我们负责评估可行性。",
+    "进水口清理我们负责评估。",
+    "进水口打捞的报价由我们负责。",
+    "坝面检查这次由我们负责。",
+  ]) {
+    assert.deepEqual(kinds(text, 0), [], text);
+    assert.deepEqual(scanDraft(text, "代理 / 合作方"), [], text);
+  }
+});
 test("改写丢失期限、数字、否定表述时列出", () => {
   assert.deepEqual(
     lostDetails("麻烦您周三前确认，旧照不外发，共 3 套。", "麻烦您确认。"),

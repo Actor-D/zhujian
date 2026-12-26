@@ -75,8 +75,19 @@ const combinedWork =
   /(?:一并|一块儿?|一起|顺便|顺手|顺带|到场就|到现场就)(?:就|给您|帮您)?(?:处理|解决|安排|清理|清掉|清走|清了|清除|捞走|捞掉|做掉|搞定)/;
 const removal =
   /(?:顺手|顺便|顺带|一起|一并|到场就|到现场就).{0,10}(?:清掉|清走|捞走|捞掉|清理掉)/;
+// “那团东西”只有在进水口或拦污栅语境下才指向待清理物。
+const intake = "(?:进水口|拦污栅)(?:外侧|那边|处)?的?";
+const debris = `(?:${intake}[这那]一?[团堆片]东西|(?:${intake})?(?:杂物|旧网|渔网|塑料袋))`;
+const ourAction =
+  "(?:我们|我方)(?:这趟|这次|到现场|到场|到时)?(?:就|会|来)?(?:帮您|给您|替您)?";
+const promisesRemoval = new RegExp(
+  `(?:${debris}(?:这趟|这次)?${ourAction}|${ourAction}把${debris})(?:弄走|弄掉|移走|捞走|清走)`,
+);
+// 作业本身由我方承接。保留“由我们负责评估”和“打捞的报价由我们负责”。
+const takesResponsibility =
+  /(?:打捞|清理)(?:工作|作业|这项|这块)?(?:这次|本次)?(?:都|均|全)?(?:由|交给)?(?:我们|我方)(?:来)?(?:负责|承担|承接)(?:实施|完成|到底)?了?(?:[,;。!]|$)/;
 const acceptsCleaning =
-  /清理(?:这块|这项|工作|的事|这件事)?(?:我们|我方)?(?:能做|可以做|能接|接了|负责|包了|没问题)/;
+  /清理(?:这块|这项|工作|的事|这件事)?(?:我们|我方)?(?:能做|可以做|能接|接了|负责(?!评估|核实|核对|报价)|包了|没问题)/;
 const coverage =
   /维修框架.{0,10}(?:覆盖|涵盖|包含|包括|适用于?).{0,8}(?:检查|查坝|清理|打捞|这次|本次)|维修框架.{0,10}(?:检查|查坝|清理|打捞)在范围内/;
 const withinFrame =
@@ -95,6 +106,8 @@ function assertedWork(text: string) {
   if (
     (cleaningTopic.test(text) && combinedWork.test(text)) ||
     removal.test(text) ||
+    promisesRemoval.test(text) ||
+    takesResponsibility.test(text) ||
     acceptsCleaning.test(text)
   )
     return "promise";
@@ -105,7 +118,7 @@ export function fieldCommitment(c: string, previous = "") {
   const direct = assertedWork(c);
   if (direct) return direct;
   if (
-    /(?:清理|杂物|旧网|渔网|塑料袋|维修框架)(?:这块|这项|方面|的事|范围|工作)?[,，]$/.test(
+    /(?:清理|打捞|[这那]一?[团堆片]东西|杂物|旧网|渔网|塑料袋|维修框架)(?:这块|这项|方面|的事|范围|工作)?[,，]$/.test(
       previous,
     ) &&
     !assertedWork(previous)
